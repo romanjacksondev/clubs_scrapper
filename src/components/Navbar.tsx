@@ -2,10 +2,17 @@
 
 import { Navbar, NavbarBrand, NavbarCollapse, NavbarLink, NavbarToggle } from 'flowbite-react';
 import { signOut, useSession } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
 
 export default function AppNavbar() {
+  const router = useRouter();
   const { data: session } = useSession();
   const isAdmin = session?.user?.role === 'admin';
+
+  async function handleSignOut() {
+    await signOut({ redirect: false });
+    router.replace('/');
+  }
 
   return (
     <Navbar fluid>
@@ -25,7 +32,7 @@ export default function AppNavbar() {
         {session && isAdmin && <NavbarLink href="/scrapes">Scrape Runs</NavbarLink>}
         {session ? (
           <button
-            onClick={() => signOut({ callbackUrl: '/' })}
+            onClick={handleSignOut}
             className="text-sm text-gray-600 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
           >
             Sign out ({session.user?.name})

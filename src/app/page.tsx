@@ -1,10 +1,12 @@
 import { auth } from '@/auth';
 import Link from 'next/link';
 import DealsSection from '../components/DealsSection';
+import { getDiscountedProducts } from '../lib/deals';
 
 export default async function Home() {
   const session = await auth();
   const isAdmin = session?.user?.role === 'admin';
+  const initialDeals = await getDiscountedProducts(30, false);
 
   return (
     <div className="max-w-5xl mx-auto px-6 py-10 w-full">
@@ -19,7 +21,7 @@ export default async function Home() {
           </Link>
         )}
       </div>
-      <DealsSection />
+      <DealsSection initialDeals={initialDeals} />
     </div>
   );
 }

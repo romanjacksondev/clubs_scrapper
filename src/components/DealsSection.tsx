@@ -1,8 +1,13 @@
 'use client';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { useDiscountedProducts } from '../hooks/useDiscountedProducts';
 import { formatPrice } from '../lib/formatPrice';
+
+interface DealsSectionProps {
+  initialDeals?: ReturnType<typeof useDiscountedProducts>['discountedProducts'];
+}
 
 type ProductGroup = {
   key: string;
@@ -14,24 +19,66 @@ type ProductGroup = {
   latestFoundAt: string;
 };
 
+type SortKey = 'discount' | 'price' | 'recent';
+
 function formatFoundDate(value: string) {
   const date = new Date(value);
   return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`;
 }
 
-export default function DealsSection() {
+export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
+  const router = useRouter();
+
   const [minDiscount, setMinDiscount] = useState(30);
   const [debouncedDiscount, setDebouncedDiscount] = useState(30);
+  const [selectedLeague, setSelectedLeague] = useState('');
+  const [selectedClub, setSelectedClub] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [adultMaleShirts, setAdultMaleShirts] = useState(false);
+  const [sortBy, setSortBy] = useState<SortKey>('discount');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const params = new URLSearchParams(window.location.search);
+    const nextMin = Number(params.get('minDiscount'));
+    if (!Number.isNaN(nextMin) && nextMin >= 5 && nextMin <= 70) {
+      setMinDiscount(nextMin);
+      setDebouncedDiscount(nextMin);
+    }
+
+    setSelectedLeague(params.get('league') ?? '');
+    setSelectedClub(params.get('club') ?? '');
+    setSearchQuery(params.get('q') ?? '');
+    setAdultMaleShirts(params.get('adultMaleShirts') === 'true');
+
+    const sortParam = params.get('sortBy');
+    if (sortParam === 'price' || sortParam === 'recent') {
+      setSortBy(sortParam);
+    } else {
+      setSortBy('discount');
+    }
+  }, []);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedDiscount(minDiscount), 400);
     return () => clearTimeout(t);
   }, [minDiscount]);
 
-  const [selectedLeague, setSelectedLeague] = useState('');
-  const [selectedClub, setSelectedClub] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [adultMaleShirts, setAdultMaleShirts] = useState(false);
+  useEffect(() => {
+    const params = new URLSearchParams();
+
+    if (minDiscount !== 30) params.set('minDiscount', String(minDiscount));
+    if (selectedLeague) params.set('league', selectedLeague);
+    if (selectedClub) params.set('club', selectedClub);
+    if (searchQuery) params.set('q', searchQuery);
+    if (adultMaleShirts) params.set('adultMaleShirts', 'true');
+    if (sortBy !== 'discount') params.set('sortBy', sortBy);
+
+    const query = params.toString();
+    const nextUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;
+    router.replace(nextUrl, { scroll: false });
+  }, [adultMaleShirts, minDiscount, router, searchQuery, selectedClub, selectedLeague, sortBy]);
 
   function resetFilters() {
     setMinDiscount(30);
@@ -39,6 +86,7 @@ export default function DealsSection() {
     setSelectedClub('');
     setSearchQuery('');
     setAdultMaleShirts(false);
+    setSortBy('discount');
   }
 
   const isFiltered =
@@ -48,7 +96,11 @@ export default function DealsSection() {
     searchQuery !== '' ||
     adultMaleShirts;
 
-  const { discountedProducts, loading } = useDiscountedProducts(debouncedDiscount, adultMaleShirts);
+  const { discountedProducts, loading, error } = useDiscountedProducts(
+    debouncedDiscount,
+    adultMaleShirts,
+    initialDeals,
+  );
 
   const leagues = useMemo(
     () => [...new Set(discountedProducts.map((p) => p.leagueName))].sort(),
@@ -72,6 +124,55 @@ export default function DealsSection() {
     Number(searchQuery !== '') +
     Number(adultMaleShirts);
 
+  const activeFilters = useMemo(() => {
+    const filters = [] as Array<{ key: string; label: string; onClear: () => void }>;
+
+    if (minDiscount !== 30) {
+      filters.push({
+        key: 'minDiscount',
+        label: `Min ${minDiscount}%`,
+        onClear: () => setMinDiscount(30),
+      });
+    }
+
+    if (selectedLeague) {
+      filters.push({
+        key: 'league',
+        label: selectedLeague,
+        onClear: () => {
+          setSelectedLeague('');
+          setSelectedClub('');
+        },
+      });
+    }
+
+    if (selectedClub) {
+      filters.push({
+        key: 'club',
+        label: selectedClub,
+        onClear: () => setSelectedClub(''),
+      });
+    }
+
+    if (searchQuery) {
+      filters.push({
+        key: 'search',
+        label: `Search: ${searchQuery}`,
+        onClear: () => setSearchQuery(''),
+      });
+    }
+
+    if (adultMaleShirts) {
+      filters.push({
+        key: 'adultMaleShirts',
+        label: "Men's shirts",
+        onClear: () => setAdultMaleShirts(false),
+      });
+    }
+
+    return filters;
+  }, [adultMaleShirts, minDiscount, searchQuery, selectedClub, selectedLeague]);
+
   const filteredProducts = useMemo(() => {
     let list = selectedLeague
       ? discountedProducts.filter((p) => p.leagueName === selectedLeague)
@@ -85,8 +186,23 @@ export default function DealsSection() {
         (p) => p.name.toLowerCase().includes(q) || p.clubName.toLowerCase().includes(q),
       );
     }
-    return list;
-  }, [discountedProducts, selectedLeague, selectedClub, searchQuery]);
+
+    const sorted = [...list].sort((a, b) => {
+      if (sortBy === 'price') {
+        const aPrice = a.currentPriceUsd ?? Number.POSITIVE_INFINITY;
+        const bPrice = b.currentPriceUsd ?? Number.POSITIVE_INFINITY;
+        return aPrice - bPrice;
+      }
+
+      if (sortBy === 'recent') {
+        return new Date(b.discountFoundAt).getTime() - new Date(a.discountFoundAt).getTime();
+      }
+
+      return b.discountPercent - a.discountPercent;
+    });
+
+    return sorted;
+  }, [discountedProducts, searchQuery, selectedClub, selectedLeague, sortBy]);
 
   const groupedProducts = useMemo(() => {
     const groups = new Map<string, ProductGroup>();
@@ -127,7 +243,7 @@ export default function DealsSection() {
   }, [filteredProducts]);
 
   return (
-    <section>
+    <section aria-label="Deals explorer">
       <div className="mb-6">
         <div className="rounded-2xl border border-slate-700/70 bg-gradient-to-br from-slate-900/95 via-slate-900 to-slate-950 p-5 shadow-[0_10px_40px_rgba(2,6,23,0.45)]">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -174,7 +290,7 @@ export default function DealsSection() {
 
             <div className="h-14 w-px justify-self-center bg-slate-700/80 hidden lg:block" />
 
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
               <div className="relative">
                 <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-slate-400">
                   🏆
@@ -214,6 +330,21 @@ export default function DealsSection() {
                 </select>
               </div>
 
+              <div className="relative">
+                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+                  📊
+                </span>
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortKey)}
+                  className={controlBaseClass}
+                >
+                  <option value="discount">Best discounts</option>
+                  <option value="price">Lowest price</option>
+                  <option value="recent">Most recent</option>
+                </select>
+              </div>
+
               <button
                 onClick={() => setAdultMaleShirts((v) => !v)}
                 className={`h-12 rounded-xl border px-4 text-sm font-semibold transition-all ${
@@ -240,6 +371,24 @@ export default function DealsSection() {
             </div>
           </div>
 
+          <div className="mt-4 flex flex-wrap gap-2" aria-label="Active filters">
+            {activeFilters.length > 0 ? (
+              activeFilters.map((filter) => (
+                <button
+                  key={filter.key}
+                  type="button"
+                  onClick={filter.onClear}
+                  className="inline-flex items-center gap-2 rounded-full border border-blue-400/40 bg-blue-500/15 px-3 py-1 text-sm font-medium text-blue-100 transition-colors hover:bg-blue-500/25"
+                >
+                  <span>{filter.label}</span>
+                  <span aria-hidden="true">×</span>
+                </button>
+              ))
+            ) : (
+              <span className="text-sm text-slate-400">No active filters</span>
+            )}
+          </div>
+
           <div className="mt-4">
             <div className="relative">
               <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-slate-400">
@@ -257,8 +406,35 @@ export default function DealsSection() {
         </div>
       </div>
 
-      {loading ? (
-        <p className="text-gray-500 dark:text-gray-400">Loading deals...</p>
+      {error && discountedProducts.length === 0 ? (
+        <div
+          role="alert"
+          className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300"
+        >
+          We could not load the deals right now. Please try again in a moment.
+        </div>
+      ) : loading && discountedProducts.length === 0 ? (
+        <div className="space-y-4" role="status" aria-live="polite" aria-busy="true">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+            <div className="h-4 w-32 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+            <div className="mt-4 h-24 animate-pulse rounded-2xl bg-slate-100 dark:bg-slate-800" />
+          </div>
+          {[0, 1, 2].map((item) => (
+            <div
+              key={item}
+              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900"
+            >
+              <div className="flex gap-4">
+                <div className="h-24 w-24 animate-pulse rounded-2xl bg-slate-100 dark:bg-slate-800" />
+                <div className="flex-1 space-y-3">
+                  <div className="h-4 w-3/4 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                  <div className="h-4 w-1/2 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                  <div className="h-10 w-24 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
       ) : discountedProducts.length === 0 ? (
         <p className="text-gray-500 dark:text-gray-400">
           No deals found yet.{' '}

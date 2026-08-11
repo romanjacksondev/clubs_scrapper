@@ -16,13 +16,19 @@ export interface DiscountedProduct {
   discountFoundAt: string;
 }
 
-export function useDiscountedProducts(minDiscount = 30, adultMaleShirts = false) {
-  const [discountedProducts, setDiscountedProducts] = useState<DiscountedProduct[]>([]);
-  const [loading, setLoading] = useState(true);
+export function useDiscountedProducts(
+  minDiscount = 30,
+  adultMaleShirts = false,
+  initialData: DiscountedProduct[] = [],
+) {
+  const [discountedProducts, setDiscountedProducts] = useState<DiscountedProduct[]>(initialData);
+  const [loading, setLoading] = useState(initialData.length === 0);
   const [error, setError] = useState('');
 
   const refresh = useCallback(() => {
-    setLoading(true);
+    if (initialData.length === 0) {
+      setLoading(true);
+    }
     setError('');
     const url = `/api/discounts?minDiscount=${minDiscount}${adultMaleShirts ? '&adultMaleShirts=true' : ''}`;
     fetch(url)
@@ -38,7 +44,13 @@ export function useDiscountedProducts(minDiscount = 30, adultMaleShirts = false)
         setError(e.message);
         setLoading(false);
       });
-  }, [minDiscount, adultMaleShirts]);
+  }, [initialData.length, minDiscount, adultMaleShirts]);
+
+  useEffect(() => {
+    setDiscountedProducts(initialData);
+    setLoading(initialData.length === 0);
+    setError('');
+  }, [initialData]);
 
   useEffect(() => {
     refresh();
