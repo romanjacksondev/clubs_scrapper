@@ -13,6 +13,26 @@ import { Product } from './Product';
  * @param categoryId    The numeric `id` param in the page's displayListing() call
  * @param currency      Default "GBP"
  */
+function extractImageUrl(doc: any, base: string): string | null {
+  const candidates = [
+    doc.image_link,
+    typeof doc.image === 'string' ? doc.image : doc.image?.listing,
+    doc.thumb,
+    doc.thumbnail,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim()) {
+      const trimmed = candidate.trim();
+      try {
+        return new URL(trimmed, `${base}/`).toString();
+      } catch {
+        return trimmed;
+      }
+    }
+  }
+  return null;
+}
+
 export async function scrapeJonasShop(
   baseUrl: string,
   kitListPath: string,
@@ -57,15 +77,10 @@ export async function scrapeJonasShop(
 
   return docs
     .map((doc): Product | null => {
-      const name: string = doc.title?.trim();
+      const name: string = typeof doc.title === 'string' ? doc.title.trim() : '';
       const price = parseFloat(doc.price?.rrp);
-      const productUrl: string = doc.link?.trim();
-      const imageUrl =
-        doc.image_link?.trim() ||
-        doc.image?.trim() ||
-        doc.thumb?.trim() ||
-        doc.thumbnail?.trim() ||
-        null;
+      const productUrl: string = typeof doc.link === 'string' ? doc.link.trim() : '';
+      const imageUrl = extractImageUrl(doc, base);
       if (!name || !price || !productUrl) return null;
       return { name, productUrl, imageUrl, price, currency };
     })
