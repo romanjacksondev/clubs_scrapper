@@ -1,9 +1,34 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import { type DiscountedProduct, useDiscountedProducts } from '../hooks/useDiscountedProducts';
 import { formatPrice } from '../lib/formatPrice';
+
+function Spinner({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg
+      className={`animate-spin ${className}`}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle
+        className="opacity-25"
+        cx="12"
+        cy="12"
+        r="10"
+        stroke="currentColor"
+        strokeWidth="3"
+      />
+      <path
+        className="opacity-90"
+        fill="currentColor"
+        d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"
+      />
+    </svg>
+  );
+}
 
 interface DealsSectionProps {
   initialDeals?: DiscountedProduct[];
@@ -294,7 +319,9 @@ function DealCard({
 
 export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
   const router = useRouter();
+  const [isPending, startTransition] = useTransition();
 
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [minDiscount, setMinDiscount] = useState(DEFAULT_MIN_DISCOUNT);
   const [debouncedDiscount, setDebouncedDiscount] = useState(DEFAULT_MIN_DISCOUNT);
   const [maxAgeDays, setMaxAgeDays] = useState(DEFAULT_MAX_AGE_DAYS);
@@ -661,117 +688,71 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
     'h-10 w-full rounded-xl border border-slate-600/70 bg-slate-800/90 pl-9 pr-8 text-sm text-slate-100 transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500';
 
   const isFiltered = activeFilters.length > 0 || sortBy !== DEFAULT_SORT;
+  const isDebouncing = minDiscount !== debouncedDiscount;
+  const isUpdating = loading || isDebouncing || isPending;
 
   return (
     <section aria-label="Deals explorer">
-      {/* Propuesta B: Compact e-commerce filter toolbar */}
+      {/* Propuesta B: Collapsible e-commerce filter toolbar */}
       <div className="mb-6">
-        <div className="space-y-4 rounded-2xl border border-slate-700/70 bg-gradient-to-br from-slate-900/95 via-slate-900 to-slate-950 p-5 shadow-[0_10px_40px_rgba(2,6,23,0.45)]">
-          {/* Row 1: Search + primary quick toggles */}
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-            <div className="relative flex-1">
-              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">
-                🔎
-              </span>
-              <input
-                type="search"
-                placeholder="Buscar camiseta, club o liga…"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-11 w-full rounded-xl border border-slate-600/70 bg-slate-800/90 pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
+        <div className="relative overflow-hidden rounded-2xl border border-slate-700/70 bg-gradient-to-br from-slate-900/95 via-slate-900 to-slate-950 p-4 shadow-[0_10px_40px_rgba(2,6,23,0.45)] sm:p-5">
+          {/* Top indeterminate progress bar whenever filters/fetch are updating */}
+          {isUpdating && (
+            <div
+              role="progressbar"
+              aria-label="Actualizando resultados"
+              className="absolute inset-x-0 top-0 h-1 overflow-hidden bg-slate-800"
+            >
+              <div className="animate-indeterminate h-full w-1/3 rounded-full bg-gradient-to-r from-blue-500 via-sky-400 to-blue-500" />
             </div>
+          )}
 
-            <div className="flex flex-wrap items-center gap-2">
+          {/* Always-visible compact top row: Collapse toggle + Search + View mode + Reset */}
+          <div className="flex flex-col gap-3 md:flex-row md:items-center">
+            <div className="flex flex-1 items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => setAdultMaleShirts((v) => !v)}
-                className={`h-11 rounded-xl border px-3.5 text-xs font-semibold transition-all sm:text-sm ${
-                  adultMaleShirts
-                    ? 'border-blue-400 bg-blue-500/20 text-blue-100 shadow-[0_0_0_1px_rgba(96,165,250,0.35)]'
+                aria-expanded={filtersOpen}
+                aria-controls="deals-filters-panel"
+                onClick={() => setFiltersOpen((open) => !open)}
+                className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border px-3.5 text-sm font-semibold transition-all ${
+                  filtersOpen || activeFilters.length > 0
+                    ? 'border-blue-400/70 bg-blue-500/15 text-blue-100 hover:bg-blue-500/25'
                     : 'border-slate-600/70 bg-slate-800/90 text-slate-100 hover:border-blue-500/60'
                 }`}
               >
-                👕 Men&apos;s shirts
+                <span aria-hidden="true">⚙️</span>
+                <span>Filtros</span>
+                {activeFilters.length > 0 && (
+                  <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-blue-600 px-1.5 text-xs font-bold text-white">
+                    {activeFilters.length}
+                  </span>
+                )}
+                <span
+                  aria-hidden="true"
+                  className={`inline-block text-xs transition-transform duration-200 ${
+                    filtersOpen ? 'rotate-180' : ''
+                  }`}
+                >
+                  ▾
+                </span>
               </button>
 
-              <button
-                type="button"
-                onClick={() =>
-                  setShippingFilter((prev) =>
-                    prev === 'all' ? 'ar' : prev === 'ar' ? 'local' : 'all',
-                  )
-                }
-                title="Clic para alternar: Todas → Envía a AR → Solo tiendas AR"
-                className={`h-11 rounded-xl border px-3.5 text-xs font-semibold transition-all sm:text-sm ${
-                  shippingFilter !== 'all'
-                    ? 'border-sky-400 bg-sky-500/20 text-sky-100 shadow-[0_0_0_1px_rgba(56,189,248,0.35)]'
-                    : 'border-slate-600/70 bg-slate-800/90 text-slate-100 hover:border-sky-500/60'
-                }`}
-              >
-                {shippingFilter === 'local'
-                  ? '🇦🇷 Solo tiendas AR'
-                  : shippingFilter === 'ar'
-                    ? '🇦🇷 Envía a AR'
-                    : '🇦🇷 Envío a AR'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setHideOutOfStock((v) => !v)}
-                className={`h-11 rounded-xl border px-3.5 text-xs font-semibold transition-all sm:text-sm ${
-                  hideOutOfStock
-                    ? 'border-emerald-400/70 bg-emerald-500/15 text-emerald-100'
-                    : 'border-slate-600/70 bg-slate-800/90 text-slate-300 hover:border-slate-500'
-                }`}
-              >
-                {hideOutOfStock ? '✓ Solo en stock' : 'Con sin stock'}
-              </button>
-            </div>
-          </div>
-
-          {/* Row 2: Size pill strip + View mode + Reset */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-3.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Tu talle
-              </span>
-              {SIZE_FILTER_OPTIONS.map((size) => {
-                const active = selectedSizes.includes(size);
-                return (
-                  <button
-                    key={size}
-                    type="button"
-                    onClick={() => toggleSize(size)}
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
-                      active
-                        ? 'border-blue-400 bg-blue-600 text-white shadow-sm'
-                        : 'border-slate-700 bg-slate-800/80 text-slate-200 hover:border-blue-400/70 hover:text-white'
-                    }`}
-                  >
-                    {size}
-                  </button>
-                );
-              })}
-
-              {selectedSizes.length > 0 && (
-                <label className="ml-2 inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-300">
-                  <input
-                    type="checkbox"
-                    checked={includeUnknownSizes}
-                    onChange={(e) => setIncludeUnknownSizes(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-blue-600 focus:ring-blue-500"
-                  />
-                  <span>Incluir sin talle informado</span>
-                </label>
-              )}
+              <div className="relative flex-1">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+                  🔎
+                </span>
+                <input
+                  type="search"
+                  placeholder="Buscar camiseta, club o liga…"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="h-11 w-full rounded-xl border border-slate-600/70 bg-slate-800/90 pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              {(loading || minDiscount !== debouncedDiscount) && (
-                <span className="text-xs font-medium text-blue-300">Updating…</span>
-              )}
-
+            <div className="flex flex-wrap items-center justify-between gap-2 md:justify-end">
               <div
                 role="group"
                 aria-label="View mode"
@@ -779,7 +760,7 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
               >
                 <button
                   type="button"
-                  onClick={() => setViewMode('feed')}
+                  onClick={() => startTransition(() => setViewMode('feed'))}
                   className={`rounded-lg px-3 py-1.5 transition-colors ${
                     viewMode === 'feed'
                       ? 'bg-blue-600 text-white shadow-sm'
@@ -790,7 +771,7 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setViewMode('grouped')}
+                  onClick={() => startTransition(() => setViewMode('grouped'))}
                   className={`rounded-lg px-3 py-1.5 transition-colors ${
                     viewMode === 'grouped'
                       ? 'bg-blue-600 text-white shadow-sm'
@@ -804,7 +785,7 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
               {isFiltered && (
                 <button
                   type="button"
-                  onClick={resetFilters}
+                  onClick={() => startTransition(() => resetFilters())}
                   className="rounded-xl border border-rose-400/40 bg-rose-950/30 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:border-rose-300 hover:bg-rose-900/40"
                 >
                   ✕ Reset
@@ -813,120 +794,229 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
             </div>
           </div>
 
-          {/* Row 3: Discount slider + Freshness pills */}
-          <div className="grid gap-4 border-t border-slate-800 pt-3.5 md:grid-cols-[1fr_auto] md:items-end">
-            <div className="space-y-1.5">
-              <span className="text-xs uppercase tracking-[0.12em] text-slate-400">
-                Min. discount
-              </span>
-              <div className="flex items-center gap-3">
-                <input
-                  type="range"
-                  min="5"
-                  max="70"
-                  step="5"
-                  value={minDiscount}
-                  onChange={(e) => setMinDiscount(parseInt(e.target.value, 10))}
-                  style={{
-                    background: `linear-gradient(to right, #3b82f6 0%, #3b82f6 ${((minDiscount - 5) / 65) * 100}%, #334155 ${((minDiscount - 5) / 65) * 100}%, #334155 100%)`,
-                  }}
-                  className="h-2 w-full cursor-pointer appearance-none rounded-full [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-blue-500 [&::-webkit-slider-thumb]:shadow-lg [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-blue-500"
-                />
-                <span className="w-16 text-right text-2xl font-bold leading-none text-blue-400">
-                  {minDiscount}%
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <span className="text-xs uppercase tracking-[0.12em] text-slate-400">
-                Found within
-              </span>
-              <div
-                role="group"
-                aria-label="Deal freshness window"
-                className="inline-flex rounded-xl border border-slate-700 bg-slate-800/80 p-1 text-xs font-semibold"
-              >
-                {AGE_OPTIONS.map((opt) => (
+          {/* Collapsible filter controls body */}
+          <div
+            id="deals-filters-panel"
+            className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+              filtersOpen ? 'mt-4 grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+            }`}
+          >
+            <div className="overflow-hidden">
+              <div className="space-y-4 border-t border-slate-800 pt-4">
+                {/* Row 1: Primary quick toggles */}
+                <div className="flex flex-wrap items-center gap-2">
                   <button
-                    key={opt.value}
                     type="button"
-                    onClick={() => setMaxAgeDays(opt.value)}
-                    className={`rounded-lg px-3 py-1 transition-colors ${
-                      maxAgeDays === opt.value
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'text-slate-300 hover:text-white'
+                    onClick={() => setAdultMaleShirts((v) => !v)}
+                    className={`h-10 rounded-xl border px-3.5 text-xs font-semibold transition-all sm:text-sm ${
+                      adultMaleShirts
+                        ? 'border-blue-400 bg-blue-500/20 text-blue-100 shadow-[0_0_0_1px_rgba(96,165,250,0.35)]'
+                        : 'border-slate-600/70 bg-slate-800/90 text-slate-100 hover:border-blue-500/60'
                     }`}
                   >
-                    {opt.label}
+                    👕 Men&apos;s shirts
                   </button>
-                ))}
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      startTransition(() =>
+                        setShippingFilter((prev) =>
+                          prev === 'all' ? 'ar' : prev === 'ar' ? 'local' : 'all',
+                        ),
+                      )
+                    }
+                    title="Clic para alternar: Todas → Envía a AR → Solo tiendas AR"
+                    className={`h-10 rounded-xl border px-3.5 text-xs font-semibold transition-all sm:text-sm ${
+                      shippingFilter !== 'all'
+                        ? 'border-sky-400 bg-sky-500/20 text-sky-100 shadow-[0_0_0_1px_rgba(56,189,248,0.35)]'
+                        : 'border-slate-600/70 bg-slate-800/90 text-slate-100 hover:border-sky-500/60'
+                    }`}
+                  >
+                    {shippingFilter === 'local'
+                      ? '🇦🇷 Solo tiendas AR'
+                      : shippingFilter === 'ar'
+                        ? '🇦🇷 Envía a AR'
+                        : '🇦🇷 Envío a AR'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => startTransition(() => setHideOutOfStock((v) => !v))}
+                    className={`h-10 rounded-xl border px-3.5 text-xs font-semibold transition-all sm:text-sm ${
+                      hideOutOfStock
+                        ? 'border-emerald-400/70 bg-emerald-500/15 text-emerald-100'
+                        : 'border-slate-600/70 bg-slate-800/90 text-slate-300 hover:border-slate-500'
+                    }`}
+                  >
+                    {hideOutOfStock ? '✓ Solo en stock' : 'Con sin stock'}
+                  </button>
+                </div>
+
+                {/* Row 2: Size pill strip */}
+                <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-800 pt-3.5">
+                  <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    Tu talle
+                  </span>
+                  {SIZE_FILTER_OPTIONS.map((size) => {
+                    const active = selectedSizes.includes(size);
+                    return (
+                      <button
+                        key={size}
+                        type="button"
+                        onClick={() => startTransition(() => toggleSize(size))}
+                        className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                          active
+                            ? 'border-blue-400 bg-blue-600 text-white shadow-sm'
+                            : 'border-slate-700 bg-slate-800/80 text-slate-200 hover:border-blue-400/70 hover:text-white'
+                        }`}
+                      >
+                        {size}
+                      </button>
+                    );
+                  })}
+
+                  {selectedSizes.length > 0 && (
+                    <label className="ml-2 inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-300">
+                      <input
+                        type="checkbox"
+                        checked={includeUnknownSizes}
+                        onChange={(e) =>
+                          startTransition(() => setIncludeUnknownSizes(e.target.checked))
+                        }
+                        className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-blue-600 focus:ring-blue-500"
+                      />
+                      <span>Incluir sin talle informado</span>
+                    </label>
+                  )}
+                </div>
+
+                {/* Row 3: Discount slider + Freshness pills */}
+                <div className="grid gap-4 border-t border-slate-800 pt-3.5 md:grid-cols-[1fr_auto] md:items-end">
+                  <div className="space-y-1.5">
+                    <span className="text-xs uppercase tracking-[0.12em] text-slate-400">
+                      Min. discount
+                    </span>
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="range"
+                        min="5"
+                        max="70"
+                        step="5"
+                        value={minDiscount}
+                        onChange={(e) => setMinDiscount(parseInt(e.target.value, 10))}
+                        style={{
+                          background: `linear-gradient(to right, #3b82f6 0%, #3b82f6 ${((minDiscount - 5) / 65) * 100}%, #334155 ${((minDiscount - 5) / 65) * 100}%, #334155 100%)`,
+                        }}
+                        className="h-2 w-full cursor-pointer appearance-none rounded-full [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-blue-500 [&::-webkit-slider-thumb]:shadow-lg [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-blue-500"
+                      />
+                      <span className="w-16 text-right text-2xl font-bold leading-none text-blue-400">
+                        {minDiscount}%
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <span className="text-xs uppercase tracking-[0.12em] text-slate-400">
+                      Found within
+                    </span>
+                    <div
+                      role="group"
+                      aria-label="Deal freshness window"
+                      className="inline-flex rounded-xl border border-slate-700 bg-slate-800/80 p-1 text-xs font-semibold"
+                    >
+                      {AGE_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setMaxAgeDays(opt.value)}
+                          className={`rounded-lg px-3 py-1 transition-colors ${
+                            maxAgeDays === opt.value
+                              ? 'bg-blue-600 text-white shadow-sm'
+                              : 'text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Row 4: 3 spacious selects */}
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="relative">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+                      🏆
+                    </span>
+                    <select
+                      aria-label="Filter by league"
+                      value={selectedLeague}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        startTransition(() => {
+                          setSelectedLeague(val);
+                          setSelectedClub('');
+                        });
+                      }}
+                      className={selectClass}
+                    >
+                      <option value="">All leagues</option>
+                      {leagues.map((l) => (
+                        <option key={l} value={l}>
+                          {l}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="relative">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+                      🛡️
+                    </span>
+                    <select
+                      aria-label="Filter by club"
+                      value={selectedClub}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        startTransition(() => setSelectedClub(val));
+                      }}
+                      className={selectClass}
+                    >
+                      <option value="">All clubs</option>
+                      {clubs.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="relative">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+                      📊
+                    </span>
+                    <select
+                      aria-label="Sort deals"
+                      value={sortBy}
+                      onChange={(e) => {
+                        const val = e.target.value as SortKey;
+                        startTransition(() => setSortBy(val));
+                      }}
+                      className={selectClass}
+                    >
+                      <option value="recent">Most recent</option>
+                      <option value="discount">Best discounts</option>
+                      <option value="price">Lowest price (USD)</option>
+                    </select>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Row 4: 3 spacious selects */}
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">
-                🏆
-              </span>
-              <select
-                aria-label="Filter by league"
-                value={selectedLeague}
-                onChange={(e) => {
-                  setSelectedLeague(e.target.value);
-                  setSelectedClub('');
-                }}
-                className={selectClass}
-              >
-                <option value="">All leagues</option>
-                {leagues.map((l) => (
-                  <option key={l} value={l}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">
-                🛡️
-              </span>
-              <select
-                aria-label="Filter by club"
-                value={selectedClub}
-                onChange={(e) => setSelectedClub(e.target.value)}
-                className={selectClass}
-              >
-                <option value="">All clubs</option>
-                {clubs.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">
-                📊
-              </span>
-              <select
-                aria-label="Sort deals"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortKey)}
-                className={selectClass}
-              >
-                <option value="recent">Most recent</option>
-                <option value="discount">Best discounts</option>
-                <option value="price">Lowest price (USD)</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Active filter chips + live result summary */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-400">
+          {/* Always-visible footer: Active filter chips + updating pill + live result summary */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-3 text-xs text-slate-400">
             <div className="flex flex-wrap items-center gap-2" aria-label="Active filters">
               {activeFilters.map((filter) => (
                 <button
@@ -939,13 +1029,31 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
                   <span aria-hidden="true">×</span>
                 </button>
               ))}
+              {!filtersOpen && activeFilters.length === 0 && (
+                <button
+                  type="button"
+                  onClick={() => setFiltersOpen(true)}
+                  className="text-xs text-slate-400 underline decoration-slate-600 underline-offset-2 transition-colors hover:text-slate-200"
+                >
+                  Filtrar por talle, envío a AR, liga o descuento…
+                </button>
+              )}
             </div>
-            <p className="font-medium text-slate-300">
-              Showing <span className="text-white">{filteredProducts.length}</span> deal
-              {filteredProducts.length === 1 ? '' : 's'} across{' '}
-              <span className="text-white">{groupedProducts.length}</span> club
-              {groupedProducts.length === 1 ? '' : 's'}
-            </p>
+
+            <div className="flex items-center gap-3" aria-live="polite">
+              {isUpdating && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/40 bg-blue-500/20 px-2.5 py-1 text-xs font-semibold text-blue-200">
+                  <Spinner className="h-3.5 w-3.5" />
+                  <span>Actualizando…</span>
+                </span>
+              )}
+              <p className="font-medium text-slate-300">
+                Showing <span className="text-white">{filteredProducts.length}</span> deal
+                {filteredProducts.length === 1 ? '' : 's'} across{' '}
+                <span className="text-white">{groupedProducts.length}</span> club
+                {groupedProducts.length === 1 ? '' : 's'}
+              </p>
+            </div>
           </div>
         </div>
       </div>
@@ -957,26 +1065,27 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
         >
           We could not load the deals right now. Please try again in a moment.
         </div>
-      ) : loading && discountedProducts.length === 0 ? (
-        <div
-          className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
-          role="status"
-          aria-live="polite"
-          aria-busy="true"
-        >
-          {[0, 1, 2, 3, 4, 5].map((item) => (
-            <div
-              key={item}
-              className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900"
-            >
-              <div className="h-52 w-full animate-pulse bg-slate-100 dark:bg-slate-800" />
-              <div className="space-y-3 p-4">
-                <div className="h-3 w-1/3 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
-                <div className="h-4 w-5/6 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
-                <div className="h-8 w-1/2 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
+      ) : (loading || isDebouncing) && filteredProducts.length === 0 ? (
+        <div className="space-y-4" role="status" aria-live="polite" aria-busy="true">
+          <div className="flex items-center justify-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/10 px-4 py-2.5 text-sm font-medium text-blue-700 dark:text-blue-200">
+            <Spinner className="h-4 w-4" />
+            <span>Buscando ofertas con tus filtros…</span>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2, 3, 4, 5].map((item) => (
+              <div
+                key={item}
+                className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900"
+              >
+                <div className="h-52 w-full animate-pulse bg-slate-100 dark:bg-slate-800" />
+                <div className="space-y-3 p-4">
+                  <div className="h-3 w-1/3 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                  <div className="h-4 w-5/6 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                  <div className="h-8 w-1/2 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       ) : filteredProducts.length === 0 ? (
         <div className="rounded-2xl border border-gray-200 bg-gray-50 p-6 text-center dark:border-gray-800 dark:bg-gray-900/60">
@@ -1024,98 +1133,122 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
             )}
           </div>
         </div>
-      ) : viewMode === 'feed' ? (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredProducts.map((product) => (
-            <DealCard
-              key={product.id}
-              product={product}
-              showClubHeader
-              selectedSizes={selectedSizes}
-            />
-          ))}
-        </div>
       ) : (
-        <div className="space-y-4">
-          {groupedProducts.map((group, groupIndex) => (
-            <details
-              key={group.key}
-              open={groupIndex === 0}
-              className="group overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition-colors hover:border-blue-200 dark:border-gray-700 dark:bg-gray-900 dark:hover:border-blue-900"
+        <div className="relative" aria-busy={isUpdating}>
+          {/* Prominent floating status overlay while refreshing existing results */}
+          {isUpdating && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="pointer-events-none sticky top-4 z-20 mb-3 flex justify-center"
             >
-              <summary className="flex cursor-pointer list-none flex-col gap-4 px-5 py-4 marker:hidden md:flex-row md:items-center md:justify-between">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-gray-600 dark:bg-gray-800 dark:text-gray-300">
-                      {group.leagueName}
-                    </span>
-                    <ShippingBadge
-                      leagueName={group.leagueName}
-                      shipsToArgentina={group.shipsToArgentina}
-                      shippingNote={group.shippingNote}
-                    />
-                    <span className="text-xs text-gray-400 dark:text-gray-500">
-                      {group.products.length} product{group.products.length === 1 ? '' : 's'}
-                    </span>
-                  </div>
-                  <h3 className="mt-2 text-xl font-semibold text-gray-900 dark:text-white">
-                    {group.clubName}
-                  </h3>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4 md:text-right">
-                  <div>
-                    <p className="text-gray-400 dark:text-gray-500">Best discount</p>
-                    <p className="font-semibold text-red-600 dark:text-red-400">
-                      -{group.bestDiscount}%
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-gray-400 dark:text-gray-500">Lowest USD</p>
-                    <p className="font-semibold text-gray-900 dark:text-white">
-                      {group.lowestUsdPrice != null
-                        ? formatPrice(group.lowestUsdPrice, 'USD')
-                        : '—'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-gray-400 dark:text-gray-500">Latest found</p>
-                    <p
-                      className="font-semibold text-gray-900 dark:text-white"
-                      title={formatFoundDate(group.latestFoundAt)}
-                    >
-                      {formatRelativeAge(group.latestFoundAt)}
-                    </p>
-                  </div>
-                  <div className="flex items-center justify-start md:justify-end">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 px-3 py-1 text-sm font-medium text-gray-600 transition-colors group-open:border-blue-200 group-open:text-blue-700 dark:border-gray-700 dark:text-gray-300 dark:group-open:border-blue-900 dark:group-open:text-blue-300">
-                      <span className="group-open:hidden">Show deals</span>
-                      <span className="hidden group-open:inline">Hide deals</span>
-                      <span
-                        aria-hidden="true"
-                        className="inline-block transition-transform group-open:rotate-180"
-                      >
-                        ▾
-                      </span>
-                    </span>
-                  </div>
-                </div>
-              </summary>
-
-              <div className="border-t border-gray-200 bg-gray-50/70 px-5 py-5 dark:border-gray-800 dark:bg-gray-950/40">
-                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                  {group.products.map((product) => (
-                    <DealCard
-                      key={product.id}
-                      product={product}
-                      showClubHeader={false}
-                      selectedSizes={selectedSizes}
-                    />
-                  ))}
-                </div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-blue-400/60 bg-slate-900/95 px-4 py-2 text-sm font-semibold text-blue-100 shadow-lg backdrop-blur-md">
+                <Spinner className="h-4 w-4 text-blue-400" />
+                <span>Actualizando resultados…</span>
               </div>
-            </details>
-          ))}
+            </div>
+          )}
+
+          <div
+            className={`transition-opacity duration-200 ${
+              isUpdating ? 'pointer-events-none select-none opacity-45' : 'opacity-100'
+            }`}
+          >
+            {viewMode === 'feed' ? (
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {filteredProducts.map((product) => (
+                  <DealCard
+                    key={product.id}
+                    product={product}
+                    showClubHeader
+                    selectedSizes={selectedSizes}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {groupedProducts.map((group, groupIndex) => (
+                  <details
+                    key={group.key}
+                    open={groupIndex === 0}
+                    className="group overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition-colors hover:border-blue-200 dark:border-gray-700 dark:bg-gray-900 dark:hover:border-blue-900"
+                  >
+                    <summary className="flex cursor-pointer list-none flex-col gap-4 px-5 py-4 marker:hidden md:flex-row md:items-center md:justify-between">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                            {group.leagueName}
+                          </span>
+                          <ShippingBadge
+                            leagueName={group.leagueName}
+                            shipsToArgentina={group.shipsToArgentina}
+                            shippingNote={group.shippingNote}
+                          />
+                          <span className="text-xs text-gray-400 dark:text-gray-500">
+                            {group.products.length} product{group.products.length === 1 ? '' : 's'}
+                          </span>
+                        </div>
+                        <h3 className="mt-2 text-xl font-semibold text-gray-900 dark:text-white">
+                          {group.clubName}
+                        </h3>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4 md:text-right">
+                        <div>
+                          <p className="text-gray-400 dark:text-gray-500">Best discount</p>
+                          <p className="font-semibold text-red-600 dark:text-red-400">
+                            -{group.bestDiscount}%
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-gray-400 dark:text-gray-500">Lowest USD</p>
+                          <p className="font-semibold text-gray-900 dark:text-white">
+                            {group.lowestUsdPrice != null
+                              ? formatPrice(group.lowestUsdPrice, 'USD')
+                              : '—'}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-gray-400 dark:text-gray-500">Latest found</p>
+                          <p
+                            className="font-semibold text-gray-900 dark:text-white"
+                            title={formatFoundDate(group.latestFoundAt)}
+                          >
+                            {formatRelativeAge(group.latestFoundAt)}
+                          </p>
+                        </div>
+                        <div className="flex items-center justify-start md:justify-end">
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 px-3 py-1 text-sm font-medium text-gray-600 transition-colors group-open:border-blue-200 group-open:text-blue-700 dark:border-gray-700 dark:text-gray-300 dark:group-open:border-blue-900 dark:group-open:text-blue-300">
+                            <span className="group-open:hidden">Show deals</span>
+                            <span className="hidden group-open:inline">Hide deals</span>
+                            <span
+                              aria-hidden="true"
+                              className="inline-block transition-transform group-open:rotate-180"
+                            >
+                              ▾
+                            </span>
+                          </span>
+                        </div>
+                      </div>
+                    </summary>
+
+                    <div className="border-t border-gray-200 bg-gray-50/70 px-5 py-5 dark:border-gray-800 dark:bg-gray-950/40">
+                      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                        {group.products.map((product) => (
+                          <DealCard
+                            key={product.id}
+                            product={product}
+                            showClubHeader={false}
+                            selectedSizes={selectedSizes}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </details>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </section>
