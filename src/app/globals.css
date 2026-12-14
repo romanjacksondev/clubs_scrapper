@@ -32,3 +32,12 @@ body {
 .animate-indeterminate {
   animation: indeterminate-progress 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
+
+.sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}

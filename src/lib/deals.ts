@@ -331,6 +331,7 @@ export interface DiscountedProduct {
   currentPriceUsd: number | null;
   previousPriceUsd: number | null;
   discountFoundAt: string;
+  isAdultMaleShirt: boolean;
 }
 
 function normalizeForMatching(text: string): string {
@@ -529,19 +530,16 @@ export async function getDiscountedProducts(
           discountFoundAt: row.discountFoundAt.toISOString(),
           currentPriceUsd: rate != null ? Math.round(row.currentPrice * rate * 100) / 100 : null,
           previousPriceUsd: rate != null ? Math.round(row.previousPrice * rate * 100) / 100 : null,
+          isAdultMaleShirt: isAdultMaleShirt(row.name, {
+            productUrl: row.productUrl,
+            clubName: row.clubName,
+            leagueName: row.leagueName,
+          }),
         } satisfies DiscountedProduct;
       })
       .filter((item) => item.currentPriceUsd == null || item.currentPriceUsd >= MIN_PLAUSIBLE_USD);
 
-    return adultMaleShirtsOnly
-      ? withUsd.filter((r) =>
-          isAdultMaleShirt(r.name, {
-            productUrl: r.productUrl,
-            clubName: r.clubName,
-            leagueName: r.leagueName,
-          }),
-        )
-      : withUsd;
+    return adultMaleShirtsOnly ? withUsd.filter((r) => r.isAdultMaleShirt) : withUsd;
   } catch (error) {
     console.error('Failed to load discounted products', error);
     return [];
