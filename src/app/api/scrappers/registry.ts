@@ -153,7 +153,7 @@ import scrapeCFMontreal from './MLS/CFMontreal/CFMontreal';
 import scrapeCharlotteFC from './MLS/CharlotteFC/CharlotteFC';
 import scrapeChicagoFire from './MLS/ChicagoFire/ChicagoFire';
 import scrapeColoradoRapids from './MLS/ColoradoRapids/ColoradoRapids';
-import scrapeColumbusCrew from './MLS/ColumbusСrew/ColumbusСrew';
+import scrapeColumbusCrew from './MLS/ColumbusCrew/ColumbusCrew';
 import scrapeDCUnited from './MLS/DCUnited/DCUnited';
 import scrapeFCCincinnati from './MLS/FCCincinnati/FCCincinnati';
 import scrapeFCDallas from './MLS/FCDallas/FCDallas';
@@ -262,6 +262,7 @@ import scrapeJuventud from './LigaAUFUruguay/Juventud/Juventud';
 import scrapeLiverpoolUY from './LigaAUFUruguay/Liverpool/Liverpool';
 import scrapeMontevideoCityTorque from './LigaAUFUruguay/MontevideoCityTorque/MontevideoCityTorque';
 import scrapeMontevideoWanderers from './LigaAUFUruguay/MontevideoWanderers/MontevideoWanderers';
+import scrapeNacionalUY from './LigaAUFUruguay/Nacional/Nacional';
 import scrapePenarol from './LigaAUFUruguay/Peñarol/Peñarol';
 import scrapeProgreso from './LigaAUFUruguay/Progreso/Progreso';
 import scrapeRacingClubUY from './LigaAUFUruguay/RacingClub/RacingClub';
@@ -531,7 +532,7 @@ export const SCRAPERS: Readonly<Record<string, ScraperFn>> = {
 
   // Liga AUF Uruguay
   'CA Peñarol': scrapePenarol,
-  'Club Nacional': scrapeNacional,
+  'Club Nacional': scrapeNacionalUY,
   'Liverpool FC Montevideo': scrapeLiverpoolUY,
   'Defensor Sporting': scrapeDefensorSporting,
   'CA Juventud': scrapeJuventud,

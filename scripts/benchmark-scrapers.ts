@@ -21,7 +21,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { SCRAPERS } from '../src/app/api/scrappers/registry';
-import { launchPlaywright, newStealthContext } from '../src/app/api/scrappers/shared/playwrightUtils';
+import {
+  closeSharedBrowser,
+  initSharedBrowser,
+  launchBrowser,
+  createStealthContext,
+} from '../src/app/api/scrappers/shared/core/browserClient';
 import type { Product } from '../src/types/Product';
 
 type ScraperKind = 'http' | 'playwright' | 'puppeteer' | 'stub';
@@ -152,10 +157,16 @@ function loadRegistryMeta(): Map<string, ScraperMeta> {
 function classifyScraperFile(filePath: string): ScraperKind {
   if (!fs.existsSync(filePath)) return 'http';
   const code = fs.readFileSync(filePath, 'utf8');
-  if (/playwright/.test(code)) return 'playwright';
+  if (
+    /playwright|browserClient|withBrowserPage|withNavigatedPage|mode:\s*['"]browser['"]/.test(code)
+  ) {
+    return 'playwright';
+  }
   if (/puppeteer/.test(code)) return 'puppeteer';
   const hasNetworkOrHelper =
-    /fetch\(|cheerio|scrapeJonasShop|scrapeVtex|scrapeMgrSport|https?\.get|axios/.test(code);
+    /fetch\(|fetchWithRetry|fetchJson|fetchHtml|cheerio|scrapeJonasShop|scrapeVtex|scrapeMgrsportClub|scrapeFenicio|scrapeShopify|scrapeWooCommerce|scrapeNetshoes|scrapeCatalog|https?\.get|axios/.test(
+      code,
+    );
   if (!hasNetworkOrHelper && /return \[\]/.test(code)) return 'stub';
   return 'http';
 }
@@ -253,13 +264,13 @@ async function executeScraper(meta: ScraperMeta, timeoutMs: number): Promise<Scr
 async function runWafProbes(): Promise<WafProbeResult[]> {
   console.log('\n=== Probing representative WAF / geo-blocked stub stores (Playwright) ===');
   const results: WafProbeResult[] = [];
-  let browser: Awaited<ReturnType<typeof launchPlaywright>> | null = null;
+  let browser: Awaited<ReturnType<typeof launchBrowser>> | null = null;
 
   try {
-    browser = await launchPlaywright(true);
+    browser = await launchBrowser(true);
     for (const target of WAF_PROBE_TARGETS) {
       const start = Date.now();
-      const context = await newStealthContext(browser);
+      const context = await createStealthContext(browser);
       try {
         const page = await context.newPage();
         const res = await page.goto(target.url, { waitUntil: 'domcontentloaded', timeout: 25_000 });
@@ -525,11 +536,19 @@ async function main() {
     return r;
   });
 
-  const browserResults = await runPool(browserJobs, browserConcurrency, async (m) => {
-    const r = await executeScraper(m, timeoutMs);
-    logResult(r);
-    return r;
-  });
+  let browserResults: ScraperResult[] = [];
+  if (browserJobs.length > 0) {
+    await initSharedBrowser();
+    try {
+      browserResults = await runPool(browserJobs, browserConcurrency, async (m) => {
+        const r = await executeScraper(m, timeoutMs);
+        logResult(r);
+        return r;
+      });
+    } finally {
+      await closeSharedBrowser();
+    }
+  }
 
   const results = [...httpResults, ...browserResults];
   const wafProbes = probeWaf ? await runWafProbes() : undefined;

@@ -1,12 +1,12 @@
-import { scrapeJonasShop } from '../../shared/jonasShopScraper';
+// Crystal Palace FC official store (shop.cpfc.co.uk) — Shopify.
+import type { Product } from '../../shared/Product';
+import { scrapeShopifyStore } from '../../shared/platforms/shopify';
 
-const scrapeCrystalPalace = async function () {
-  try {
-    return await scrapeJonasShop('https://shop.cpfc.co.uk', '/kit/all-kit/', 142);
-  } catch (e) {
-    console.error('Error in scrapeCrystalPalace:', e);
-    return [];
-  }
-};
-
-export default scrapeCrystalPalace;
+export default function scrapeCrystalPalace(): Promise<Product[]> {
+  return scrapeShopifyStore({
+    baseUrl: 'https://shop.cpfc.co.uk',
+    collections: ['26-27-kit'],
+    currency: 'GBP',
+    http: { acceptLanguage: 'en-GB,en;q=0.9' },
+  });
+}

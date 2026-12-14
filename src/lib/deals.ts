@@ -70,13 +70,17 @@ export interface DiscountedProduct {
   discountFoundAt: string;
 }
 
+function buildKeywordRegex(keywords: string[]): RegExp {
+  const escaped = keywords.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return new RegExp(`(?:^|[^a-z0-9áéíóúüñç])(?:${escaped.join('|')})(?:$|[^a-z0-9áéíóúüñç])`, 'i');
+}
+
+const SHIRT_REGEX = buildKeywordRegex(SHIRT_KEYWORDS);
+const WOMEN_REGEX = buildKeywordRegex(WOMEN_KEYWORDS);
+const YOUTH_REGEX = buildKeywordRegex(YOUTH_KEYWORDS);
+
 export function isAdultMaleShirt(name: string): boolean {
-  const lower = name.toLowerCase();
-  return (
-    SHIRT_KEYWORDS.some((k) => lower.includes(k)) &&
-    !WOMEN_KEYWORDS.some((k) => lower.includes(k)) &&
-    !YOUTH_KEYWORDS.some((k) => lower.includes(k))
-  );
+  return SHIRT_REGEX.test(name) && !WOMEN_REGEX.test(name) && !YOUTH_REGEX.test(name);
 }
 
 interface DiscountRow {

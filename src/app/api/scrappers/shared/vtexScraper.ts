@@ -1,47 +1,83 @@
-import { Product } from './Product';
+import type { Product } from './Product';
+import { fetchJson, type HttpRequestOptions } from './core/httpClient';
+import { normalizeProducts, parsePrice, resolveUrl } from './core/parsers';
 
 const PAGE_SIZE = 50;
 
-const HEADERS = {
-  'User-Agent':
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-  Accept: 'application/json',
-  'Accept-Language': 'pt-BR,pt;q=0.9',
-};
+export interface VtexScraperConfig {
+  baseUrl: string;
+  /** Numeric categoryId (e.g. 12) or full fq path (e.g. 'C:/3/6/' or 'H:137') */
+  category?: number | string;
+  /** Full-text search term (`?ft=<term>`) when category tree isn't used */
+  searchTerm?: string;
+  /** Path-based VTEX search (e.g. `'vestuario/camisas-de-futebol'`) */
+  searchPath?: string;
+  currency?: string;
+  acceptLanguage?: string;
+  maxPages?: number;
+  http?: HttpRequestOptions;
+}
 
 /**
- * Generic VTEX catalog scraper.
- * @param baseUrl  - e.g. https://loja.flamengo.com.br
- * @param categoryId - integer category ID from /api/catalog_system/pub/category/tree
- * @param currency   - default 'BRL'
+ * Generic VTEX catalog scraper supporting category IDs, fq strings, full-text (`ft`), and path searches.
  */
-export async function scrapeVtexStore(
-  baseUrl: string,
-  categoryId: number,
-  currency = 'BRL',
-): Promise<Product[]> {
-  const products: Product[] = [];
-  let from = 0;
+export async function scrapeVtex(config: VtexScraperConfig): Promise<Product[]> {
+  const base = config.baseUrl.replace(/\/$/, '');
+  const currency = config.currency ?? 'BRL';
+  const maxPages = config.maxPages ?? 6;
+  const rawItems: Array<Partial<Product>> = [];
 
-  while (true) {
-    const url = `${baseUrl}/api/catalog_system/pub/products/search?fq=C:/${categoryId}/&_from=${from}&_to=${from + PAGE_SIZE - 1}`;
-    const res = await fetch(url, { headers: HEADERS });
-    if (!res.ok) break;
-    const items: any[] = await res.json();
-    if (!items.length) break;
+  for (let page = 0; page < maxPages; page++) {
+    const from = page * PAGE_SIZE;
+    const to = from + PAGE_SIZE - 1;
+    const pathSegment = config.searchPath ? `/${config.searchPath.replace(/^\//, '')}` : '';
+    const params = new URLSearchParams({ _from: String(from), _to: String(to) });
+    if (config.category !== undefined) {
+      const fq = typeof config.category === 'number' ? `C:/${config.category}/` : config.category;
+      params.set('fq', fq);
+    } else if (config.searchTerm) {
+      params.set('ft', config.searchTerm);
+    }
+    const url = `${base}/api/catalog_system/pub/products/search${pathSegment}?${params.toString()}`;
 
-    for (const item of items) {
-      const name: string = item.productName?.trim();
-      const productUrl: string = item.link?.trim();
-      const price = item.items?.[0]?.sellers?.[0]?.commertialOffer?.Price;
-      const imageUrl = item.items?.[0]?.images?.[0]?.imageUrl?.trim() ?? null;
-      if (!name || !productUrl || !price) continue;
-      products.push({ name, productUrl, imageUrl, price: parseFloat(price), currency });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let items: any[];
+    try {
+      items = await fetchJson<any[]>(url, {
+        acceptLanguage: config.acceptLanguage ?? 'pt-BR,pt;q=0.9',
+        ...config.http,
+      });
+    } catch (err) {
+      if (page === 0) {
+        console.error(`[scrapeVtex] failed for ${url}:`, err);
+      }
+      break;
     }
 
-    from += PAGE_SIZE;
+    if (!Array.isArray(items) || items.length === 0) break;
+
+    for (const item of items) {
+      const name = item.productName;
+      const productUrl = resolveUrl(item.link, base);
+      const price = parsePrice(item.items?.[0]?.sellers?.[0]?.commertialOffer?.Price);
+      const imageUrl = resolveUrl(item.items?.[0]?.images?.[0]?.imageUrl, base);
+      if (!name || !productUrl || price === null) continue;
+      rawItems.push({ name, productUrl, imageUrl, price, currency });
+    }
+
     if (items.length < PAGE_SIZE) break;
   }
 
-  return products;
+  return normalizeProducts(rawItems, currency);
+}
+
+/**
+ * Backwards-compatible positional wrapper for existing VTEX club scrapers.
+ */
+export async function scrapeVtexStore(
+  baseUrl: string,
+  categoryId: number | string,
+  currency = 'BRL',
+): Promise<Product[]> {
+  return scrapeVtex({ baseUrl, category: categoryId, currency });
 }

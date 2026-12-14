@@ -1,10 +1,12 @@
 // Queens Park Rangers official store (shop.qpr.co.uk) — Shopify.
-// Kit collections exist in the store navigation but currently return 0 products.
-// Returning empty until the current-season kit is stocked.
-import { Product } from '../../shared/Product';
+import type { Product } from '../../shared/Product';
+import { scrapeShopifyStore } from '../../shared/platforms/shopify';
 
-const scrapeQPR = async (): Promise<Product[]> => {
-  return [];
-};
-
-export default scrapeQPR;
+export default function scrapeQPR(): Promise<Product[]> {
+  return scrapeShopifyStore({
+    baseUrl: 'https://shop.qpr.co.uk',
+    collections: ['kit', 'home-kit', 'away-kit', '3rd-kit', 'goalkeeper-kit'],
+    currency: 'GBP',
+    http: { acceptLanguage: 'en-GB,en;q=0.9' },
+  });
+}

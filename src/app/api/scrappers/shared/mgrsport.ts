@@ -2,30 +2,14 @@
  * Scraper helpers for Fenicio eCommerce platform stores (Uruguay).
  *
  * Products are embedded as HTML-entity-encoded JSON inside category pages.
- * A single fetch is sufficient — names and prices are present in the initial
- * HTML (no JS execution required).
- *
- * The HTML encodes the product data as &quot; entities. After decoding, each
- * size variant appears as:
- *   "url":"https:\/\/…","tieneStock":…},"nomPresentacion":"S","nombre":"Camiseta
- *   ...","nombreCompleto":"…Talle S","precioMonto":2590,...
- *
- * We capture url, nombre (base name), and precioMonto, then deduplicate by
- * nombre to get one entry per distinct product.
- *
- * Currency is UYU (Uruguayan peso).
+ * A single fetch is sufficient — names, prices and images are present in initial HTML.
  */
 
-import { Product } from './Product';
+import type { Product } from './Product';
+import { fetchHtml } from './core/httpClient';
+import { normalizeProducts, resolveUrl } from './core/parsers';
 
 const MGRSPORT_BASE = 'https://www.mgrsport.uy';
-
-const HEADERS = {
-  'User-Agent':
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-  Accept: 'text/html',
-  'Accept-Language': 'es-UY,es;q=0.9',
-};
 
 // Matches one size-variant entry: url, base product name, price
 const VARIANT_RE =
@@ -35,42 +19,42 @@ const VARIANT_RE =
  * Scrape any Fenicio store by providing the full category page URL.
  */
 export async function scrapeFenicio(pageUrl: string): Promise<Product[]> {
-  const res = await fetch(pageUrl, { headers: HEADERS });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const rawHtml = await fetchHtml(pageUrl, {
+    accept: 'text/html',
+    acceptLanguage: 'es-UY,es;q=0.9',
+  });
 
   // Decode HTML entities embedded by Fenicio
-  const html = (await res.text()).replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  const html = rawHtml.replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  const origin = new URL(pageUrl).origin;
 
-  const seen = new Set<string>();
-  const products: Product[] = [];
+  const rawItems: Array<Partial<Product>> = [];
 
   for (const m of html.matchAll(VARIANT_RE)) {
     const [, rawUrl, rawName, priceStr] = m;
-    if (seen.has(rawName)) continue; // first size = canonical price
-    seen.add(rawName);
 
-    // Decode unicode escapes embedded by PHP (e.g. \u00d1 → Ñ)
+    // Decode unicode escapes embedded by PHP (e.g. \u00d1 -> Ñ)
     const name = rawName.replace(/\\u([\da-fA-F]{4})/g, (_, h) =>
       String.fromCharCode(parseInt(h, 16)),
     );
 
-    // Unescape forward slashes in the JSON-encoded URL
-    const productUrl = rawUrl.replace(/\\\//g, '/');
+    const productUrl = resolveUrl(rawUrl.replace(/\\\//g, '/'), origin);
+    const price = Number.parseInt(priceStr, 10);
+    if (!name || !productUrl || price <= 0) continue;
 
-    products.push({
+    rawItems.push({
       name,
       productUrl,
-      price: parseInt(priceStr, 10),
+      price,
       currency: 'UYU',
     });
   }
 
-  return products;
+  return normalizeProducts(rawItems, 'UYU');
 }
 
 /**
  * Convenience wrapper for clubs hosted on mgrsport.uy.
- * Pass the club's URL slug (e.g. 'liverpool', 'danubio', 'cerro').
  */
 export async function scrapeMgrsportClub(clubSlug: string): Promise<Product[]> {
   return scrapeFenicio(`${MGRSPORT_BASE}/${clubSlug}`);

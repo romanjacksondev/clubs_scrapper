@@ -1,10 +1,12 @@
-// Charlton Athletic official store (clubshop.cafc.co.uk) — Cloudflare bot protection.
-// All programmatic requests are blocked with HTTP 403 (Cloudflare).
-// A browser-automation solution would be needed to bypass this.
-import { Product } from '../../shared/Product';
+// Charlton Athletic official store (clubshop.cafc.co.uk) — Shopify.
+import type { Product } from '../../shared/Product';
+import { scrapeShopifyStore } from '../../shared/platforms/shopify';
 
-const scrapeCharltonAthletic = async (): Promise<Product[]> => {
-  return [];
-};
-
-export default scrapeCharltonAthletic;
+export default function scrapeCharltonAthletic(): Promise<Product[]> {
+  return scrapeShopifyStore({
+    baseUrl: 'https://clubshop.cafc.co.uk',
+    collections: ['all-kit', 'all-kits-shirts'],
+    currency: 'GBP',
+    http: { acceptLanguage: 'en-GB,en;q=0.9' },
+  });
+}

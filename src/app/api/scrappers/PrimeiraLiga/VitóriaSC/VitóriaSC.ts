@@ -1,9 +1,16 @@
-// Vitória SC (Guimarães) official store: loja.vitoriasc.pt
-// The store redirects and does not expose a Shopify or other public product API.
-// TODO: revisit if a public product endpoint becomes available.
+// Vitória SC official store (loja.vitoriasc.pt) — WooCommerce.
+import type { Product } from '../../shared/Product';
+import { CATALOG_PRESETS, scrapeCatalog } from '../../shared/platforms/catalog';
 
-import { Product } from '../../shared/Product';
+const BASE_URL = 'https://loja.vitoriasc.pt';
 
-export default async function scrapeVitóriaSC(): Promise<Product[]> {
-  return [];
+export default function scrapeVitoriaSC(): Promise<Product[]> {
+  return scrapeCatalog({
+    baseUrl: BASE_URL,
+    urls: [`${BASE_URL}/product-category/equipamentos/`],
+    mode: 'http',
+    currency: 'EUR',
+    selectors: CATALOG_PRESETS.woocommerce,
+    http: { acceptLanguage: 'pt-PT,pt;q=0.9' },
+  });
 }

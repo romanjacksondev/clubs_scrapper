@@ -1,29 +1,19 @@
-// Watford FC official store (www.thehornetsshop.co.uk) — JonasSports platform.
-// Separate category IDs per kit: home=127, away=128, third=129.
+// Watford FC official store (www.thehornetsshop.co.uk) — JonasSports.
+import type { Product } from '../../shared/Product';
 import { scrapeJonasShop } from '../../shared/jonasShopScraper';
-import { Product } from '../../shared/Product';
 
-const BASE = 'https://www.thehornetsshop.co.uk';
-const KIT_IDS = [127, 128, 129]; // home, away, third
-
-const scrapeWatfordFC = async (): Promise<Product[]> => {
+export default async function scrapeWatfordFC(): Promise<Product[]> {
   try {
-    const seen = new Set<string>();
-    const results: Product[] = [];
-    for (const id of KIT_IDS) {
-      const products = await scrapeJonasShop(BASE, '/kit/', id);
-      for (const p of products) {
-        if (!seen.has(p.productUrl)) {
-          seen.add(p.productUrl);
-          results.push(p);
-        }
-      }
-    }
-    return results;
+    return await scrapeJonasShop(
+      'https://www.thehornetsshop.co.uk',
+      '/kit/home-kit/',
+      149,
+      'GBP',
+      '',
+      { websalesBrch: '300', listingType: '235' },
+    );
   } catch (e) {
     console.error('Error in scrapeWatfordFC:', e);
     return [];
   }
-};
-
-export default scrapeWatfordFC;
+}

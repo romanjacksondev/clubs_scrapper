@@ -1,10 +1,12 @@
-// SC Braga official store: store.scbraga.pt
-// The store is a WordPress-based site (not Shopify or WooCommerce with public API).
-// Programmatic access to the product catalogue is not available.
-// TODO: revisit if a public product API or Shopify migration occurs.
+// SC Braga official store (store.scbraga.pt) — Shopify.
+import type { Product } from '../../shared/Product';
+import { scrapeShopifyStore } from '../../shared/platforms/shopify';
 
-import { Product } from '../../shared/Product';
-
-export default async function scrapeBraga(): Promise<Product[]> {
-  return [];
+export default function scrapeBraga(): Promise<Product[]> {
+  return scrapeShopifyStore({
+    baseUrl: 'https://store.scbraga.pt',
+    collections: ['camisolas-jogo', 'equipamentos-e-kits'],
+    currency: 'EUR',
+    http: { acceptLanguage: 'pt-PT,pt;q=0.9' },
+  });
 }

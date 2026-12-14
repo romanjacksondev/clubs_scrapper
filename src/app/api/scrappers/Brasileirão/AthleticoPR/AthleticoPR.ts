@@ -1,7 +1,14 @@
-import { scrapeVtexStore } from '../../shared/vtexScraper';
+// Athletico Paranaense official store (loja.athletico.com.br) — VTEX.
+import type { Product } from '../../shared/Product';
+import { normalizeProducts } from '../../shared/core/parsers';
+import { scrapeVtex } from '../../shared/vtexScraper';
 
-// Athletico Paranaense official store (VTEX)
-// Category 4 = "Linha Oficial" under MASCULINO (match kits)
-export default function scrapeAthleticoPR() {
-  return scrapeVtexStore('https://loja.athletico.com.br', 4);
+const BASE_URL = 'https://loja.athletico.com.br';
+
+export default async function scrapeAthleticoPR(): Promise<Product[]> {
+  const results = await Promise.all([
+    scrapeVtex({ baseUrl: BASE_URL, category: 'C:/3/4/', currency: 'BRL' }),
+    scrapeVtex({ baseUrl: BASE_URL, category: 'C:/5/13/', currency: 'BRL' }),
+  ]);
+  return normalizeProducts(results.flat(), 'BRL');
 }

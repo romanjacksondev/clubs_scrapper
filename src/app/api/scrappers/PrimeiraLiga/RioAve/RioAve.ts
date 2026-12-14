@@ -1,10 +1,16 @@
-// Rio Ave FC official store: rioavefc.pt/loja/
-// The store is embedded in the club's WordPress site and does not expose a public
-// product API (Shopify, WooCommerce with auth, etc.).
-// TODO: revisit if a public product endpoint becomes available.
+// Rio Ave FC official store (rioavefc.pt/produtos/equipamentos/) — WooCommerce.
+import type { Product } from '../../shared/Product';
+import { CATALOG_PRESETS, scrapeCatalog } from '../../shared/platforms/catalog';
 
-import { Product } from '../../shared/Product';
+const BASE_URL = 'https://rioavefc.pt';
 
-export default async function scrapeRioAve(): Promise<Product[]> {
-  return [];
+export default function scrapeRioAve(): Promise<Product[]> {
+  return scrapeCatalog({
+    baseUrl: BASE_URL,
+    urls: [`${BASE_URL}/produtos/equipamentos/`],
+    mode: 'http',
+    currency: 'EUR',
+    selectors: CATALOG_PRESETS.woocommerce,
+    http: { acceptLanguage: 'pt-PT,pt;q=0.9' },
+  });
 }

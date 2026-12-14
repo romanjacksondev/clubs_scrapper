@@ -1,6 +1,7 @@
 // productsProcessor.ts
 import { prisma } from '../../../lib/prisma';
 import { Product } from '../../../types/Product';
+import { normalizeProducts } from '../scrappers/shared/core/parsers';
 
 const HISTORY_RETENTION_DAYS = 90;
 
@@ -13,7 +14,15 @@ export async function purgeOldHistory() {
 }
 
 export async function processProducts(data: Product[], clubId: number) {
-  const returnedNames = new Set(data.map((p) => p.name.toLowerCase()));
+  const cleanData = normalizeProducts(data);
+  if (cleanData.length === 0) {
+    return prisma.product.findMany({
+      where: { clubId, deletedAt: null },
+      orderBy: { name: 'asc' },
+    });
+  }
+
+  const returnedNames = new Set(cleanData.map((p) => p.name.toLowerCase()));
 
   // 1. Fetch all existing active products in one query
   const existingProducts = await prisma.product.findMany({
@@ -21,7 +30,7 @@ export async function processProducts(data: Product[], clubId: number) {
   });
   const existingByName = new Map(existingProducts.map((p) => [p.name.toLowerCase(), p]));
 
-  // 2. Classify incoming products into creates vs updates
+  // 2. Classify incoming products into creates vs actual updates (skipping no-ops)
   type NewProduct = {
     name: string;
     price: number;
@@ -40,18 +49,25 @@ export async function processProducts(data: Product[], clubId: number) {
     priceChanged: boolean;
   }> = [];
 
-  for (const product of data) {
+  for (const product of cleanData) {
     const currency = product.currency ?? 'USD';
     const existing = existingByName.get(product.name.toLowerCase());
     if (existing) {
-      toUpdate.push({
-        id: existing.id,
-        price: product.price,
-        currency,
-        productUrl: product.productUrl,
-        imageUrl: product.imageUrl,
-        priceChanged: existing.price !== product.price,
-      });
+      const priceChanged = existing.price !== product.price || existing.currency !== currency;
+      const urlChanged = existing.productUrl !== product.productUrl;
+      const nextImage = product.imageUrl ?? undefined;
+      const imageChanged = nextImage !== undefined && existing.imageUrl !== nextImage;
+
+      if (priceChanged || urlChanged || imageChanged) {
+        toUpdate.push({
+          id: existing.id,
+          price: product.price,
+          currency,
+          productUrl: product.productUrl,
+          ...(nextImage !== undefined ? { imageUrl: nextImage } : {}),
+          priceChanged,
+        });
+      }
     } else {
       toCreate.push({
         name: product.name,
@@ -72,27 +88,29 @@ export async function processProducts(data: Product[], clubId: number) {
     });
   }
 
-  // 4. Batch-update existing products and record history only for price changes
+  // 4. Batch-update changed products and record history only for price changes
   const historyEntries = toUpdate
     .filter((u) => u.priceChanged)
     .map((u) => ({ productId: u.id, price: u.price, currency: u.currency }));
 
-  await prisma.$transaction([
-    ...toUpdate.map((u) =>
-      prisma.product.update({
-        where: { id: u.id },
-        data: {
-          price: u.price,
-          currency: u.currency,
-          productUrl: u.productUrl,
-          ...(u.imageUrl !== undefined ? { imageUrl: u.imageUrl } : {}),
-        },
-      }),
-    ),
-    ...(historyEntries.length > 0
-      ? [prisma.productHistory.createMany({ data: historyEntries })]
-      : []),
-  ]);
+  if (toUpdate.length > 0 || historyEntries.length > 0) {
+    await prisma.$transaction([
+      ...toUpdate.map((u) =>
+        prisma.product.update({
+          where: { id: u.id },
+          data: {
+            price: u.price,
+            currency: u.currency,
+            productUrl: u.productUrl,
+            ...(u.imageUrl !== undefined ? { imageUrl: u.imageUrl } : {}),
+          },
+        }),
+      ),
+      ...(historyEntries.length > 0
+        ? [prisma.productHistory.createMany({ data: historyEntries })]
+        : []),
+    ]);
+  }
 
   // 5. Handle products no longer returned by the scraper — grace period of 3 days
   //    before soft-deleting, to avoid losing products that are temporarily unavailable.
