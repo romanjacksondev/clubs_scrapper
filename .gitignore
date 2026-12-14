@@ -34,6 +34,11 @@ yarn-error.log*
 .env*
 !.env.example
 
+# database dumps / backups
+*.dump
+*.sql
+!prisma/migrations/**/*.sql
+
 # vercel
 .vercel
 

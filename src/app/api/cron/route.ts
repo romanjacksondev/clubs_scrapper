@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 export const maxDuration = 300;
 
 import { prisma } from '../../../lib/prisma';
+import { timingSafeEqualStrings } from '../../../lib/security';
 import { processProducts, purgeOldHistory } from '../scrape/productsProcessor';
 import { launchScrapper } from '../scrape/scrapperLauncher';
 
@@ -17,8 +18,8 @@ export async function POST(request: NextRequest) {
       { status: 500 },
     );
   }
-  const incomingSecret = request.headers.get('x-cron-secret');
-  if (incomingSecret !== cronSecret) {
+  const incomingSecret = request.headers.get('x-cron-secret') ?? '';
+  if (!incomingSecret || !timingSafeEqualStrings(incomingSecret, cronSecret)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

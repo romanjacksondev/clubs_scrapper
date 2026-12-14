@@ -1,5 +1,6 @@
 import { requireAdmin } from '@/lib/authz';
 import { prisma } from '@/lib/prisma';
+import { sanitizeHttpUrl } from '@/lib/security';
 import { NextResponse } from 'next/server';
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -26,13 +27,21 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     if (isNaN(parsedLeagueId)) {
       return NextResponse.json({ error: 'Invalid leagueId' }, { status: 400 });
     }
+    const safeSiteUrl = sanitizeHttpUrl(officialSiteUrl);
+    const safeStoreUrl = sanitizeHttpUrl(officialStoreUrl);
+    if (safeSiteUrl === null || safeStoreUrl === null) {
+      return NextResponse.json(
+        { error: 'URLs must use http:// or https://' },
+        { status: 400 },
+      );
+    }
     const club = await prisma.club.update({
       where: { id: clubId },
       data: {
         name: name.trim(),
         leagueId: parsedLeagueId,
-        officialSiteUrl: officialSiteUrl?.trim() ?? '',
-        officialStoreUrl: officialStoreUrl?.trim() ?? '',
+        officialSiteUrl: safeSiteUrl,
+        officialStoreUrl: safeStoreUrl,
       },
       include: { league: true },
     });

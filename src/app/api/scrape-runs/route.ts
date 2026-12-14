@@ -1,10 +1,10 @@
+import { requireAdmin } from '@/lib/authz';
 import { NextResponse } from 'next/server';
-import { auth } from '../../../auth';
 import { prisma } from '../../../lib/prisma';
 
 export async function GET() {
-  const session = await auth();
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const authz = await requireAdmin();
+  if ('response' in authz) return authz.response;
 
   const runs = await prisma.scrapeRun.findMany({
     orderBy: { startedAt: 'desc' },

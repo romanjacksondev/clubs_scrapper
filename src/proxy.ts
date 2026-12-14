@@ -10,5 +10,5 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ['/scrape/:path*', '/clubs/:path*', '/leagues/:path*'],
+  matcher: ['/scrape/:path*', '/scrapes/:path*', '/clubs/:path*', '/leagues/:path*'],
 };

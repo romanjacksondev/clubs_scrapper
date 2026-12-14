@@ -3,10 +3,9 @@
 FROM node:22-bookworm-slim
 WORKDIR /app
 
-ENV NODE_ENV=production
-
 COPY package.json package-lock.json ./
-RUN npm ci
+# Install both dependencies and devDependencies (needed for tsx and prisma CLI)
+RUN npm install --no-audit --no-fund
 
 # Install only Chromium + OS libraries matching the exact Playwright version in package-lock.json
 RUN npx playwright install chromium --with-deps && \
@@ -19,4 +18,6 @@ COPY scripts ./scripts
 
 RUN DATABASE_URL="postgresql://dummy:dummy@localhost:5432/dummy" npx prisma generate
 
-CMD ["npx", "tsx", "scripts/run-scrape.ts"]
+ENV NODE_ENV=production
+
+CMD ["./node_modules/.bin/tsx", "scripts/run-scrape.ts"]

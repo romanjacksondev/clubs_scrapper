@@ -11,7 +11,7 @@ const globalForPrisma = global as unknown as { prisma: PrismaClient };
 
 const _url = process.env.DATABASE_URL ?? '';
 const _ssl =
-  _url.includes('localhost') || _url.includes('127.0.0.1') ? false : { rejectUnauthorized: false };
+  _url.includes('localhost') || _url.includes('127.0.0.1') ? false : { rejectUnauthorized: true };
 
 export const prisma =
   globalForPrisma.prisma ??

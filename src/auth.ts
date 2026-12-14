@@ -1,5 +1,6 @@
 import NextAuth from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
+import { timingSafeEqualStrings } from './lib/security';
 
 type AppRole = 'admin' | 'user';
 
@@ -18,13 +19,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const adminUser = process.env.ADMIN_USER ?? 'admin';
         const adminPassword = process.env.ADMIN_PASSWORD;
-        if (adminPassword && username === adminUser && password === adminPassword) {
+        if (
+          adminPassword &&
+          timingSafeEqualStrings(username, adminUser) &&
+          timingSafeEqualStrings(password, adminPassword)
+        ) {
           return { id: 'admin', name: username, role: 'admin' as AppRole };
         }
 
         const normalUser = process.env.NORMAL_USER ?? 'user';
         const normalPassword = process.env.NORMAL_PASSWORD;
-        if (normalPassword && username === normalUser && password === normalPassword) {
+        if (
+          normalPassword &&
+          timingSafeEqualStrings(username, normalUser) &&
+          timingSafeEqualStrings(password, normalPassword)
+        ) {
           return { id: 'user', name: username, role: 'user' as AppRole };
         }
 
