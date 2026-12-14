@@ -6,55 +6,309 @@ export const DEFAULT_MAX_AGE_DAYS = 7;
 const MAX_PLAUSIBLE_DISCOUNT = 0.95;
 const MIN_PLAUSIBLE_USD = 3;
 
-const SHIRT_KEYWORDS = ['shirt', 'jersey', 'maillot', 'trikot', 'camiseta', 'maglia', 'camisa'];
+const SHIRT_KEYWORDS = [
+  'shirt',
+  'jersey',
+  'maillot',
+  'trikot',
+  'camiseta',
+  'maglia',
+  'camisa',
+  'camisola',
+  'casaca',
+];
+
+// In Brazilian Portuguese, "camiseta" almost exclusively refers to casual cotton T-shirts,
+// whereas football jerseys are called "camisa".
+const BR_SHIRT_KEYWORDS = SHIRT_KEYWORDS.filter((k) => k !== 'camiseta');
+
+const COMPOUND_SHIRT_REGEX =
+  /(?:^|[^a-z0-9])(?:[a-z]*trikot|(?:thuis|uit|derde|vierde|keepers?|wedstrijd|voetbal|jubileum|trainings?)shirt)(?:$|[^a-z0-9])/i;
+
+const NON_SHIRT_KEYWORDS = [
+  't-shirt',
+  'tshirt',
+  't shirt',
+  't-shirts',
+  'tshirts',
+  'tee',
+  'tees',
+  'polo',
+  'poloshirt',
+  'polos',
+  'chomba',
+  'sweatshirt',
+  'hoodie',
+  'hoody',
+  'pullover',
+  'fleece',
+  'jacket',
+  'anorak',
+  'windbreaker',
+  'regenjas',
+  'buzo',
+  'campera',
+  'gilet',
+  'vest',
+  'sleeveless',
+  'singlet',
+  'tank',
+  'regata',
+  'musculosa',
+  'cropped',
+  'crop',
+  'lifestyle',
+  'casual',
+  'oversized',
+  'basica',
+  'basico',
+  'shorts',
+  'trousers',
+  'pants',
+  'joggers',
+  'leggings',
+  'calca',
+  'calcao',
+  'bermuda',
+  'pantalon',
+  'socks',
+  'sock',
+  'meiao',
+  'medias',
+  'kousen',
+  'keyring',
+  'keychain',
+  'magnet',
+  'mug',
+  'bottle',
+  'poster',
+  'pin',
+  'badge',
+  'patch',
+  'sticker',
+  'flag',
+  'scarf',
+  'sjaal',
+  'cap',
+  'hat',
+  'beanie',
+  'bag',
+  'backpack',
+  'ball',
+  'towel',
+  'blanket',
+  'cushion',
+  'pillow',
+  'pyjama',
+  'pajama',
+  'pijama',
+  'boxer',
+  'underwear',
+  'doll',
+  'teddy',
+  'bear',
+  'pet',
+  'dog',
+  'cat',
+  'frame',
+  'wielershirt',
+];
+
+const NON_SHIRT_URL_KEYWORDS = [
+  't shirt',
+  'tshirt',
+  'tee',
+  'tees',
+  'polo',
+  'poloshirt',
+  'sweatshirt',
+  'hoodie',
+  'hoody',
+  'lifestyle',
+  'casual',
+  'oversized',
+  'regata',
+  'musculosa',
+  'chomba',
+  'pyjama',
+  'pajama',
+  'pijama',
+  'wielershirt',
+];
 
 const WOMEN_KEYWORDS = [
   'women',
+  'womens',
   "women's",
+  "womens'",
   'woman',
+  "woman's",
   'ladies',
   'lady',
   'female',
   'girl',
+  'girls',
+  "girl's",
+  "girls'",
+  'wmns',
+  'wmn',
+  "w's",
+  'feminino',
+  'feminina',
+  'femininos',
+  'femininas',
+  'femenino',
+  'femenina',
+  'femeninos',
+  'femeninas',
+  'fem',
+  'mulher',
+  'mulheres',
+  'mujer',
+  'mujeres',
+  'senhora',
+  'senhoras',
+  'senora',
+  'senoras',
+  'dama',
+  'damas',
   'dames',
   'dame',
-  'mujer',
-  'señora',
-  'donna',
-  'femminile',
-  'femme',
-  'féminin',
+  'vrouwen',
+  'vrouw',
+  'meisjes',
+  'meisje',
   'damen',
   'frau',
-  'senhora',
+  'frauen',
+  'madchen',
+  'maedchen',
+  'donna',
+  'donne',
+  'femminile',
+  'femminili',
+  'ragazza',
+  'ragazze',
+  'bambina',
+  'bambine',
+  'femme',
+  'femmes',
+  'feminin',
+  'feminine',
+  'fille',
+  'filles',
+  'nina',
+  'ninas',
+  'chica',
+  'chicas',
+  'menina',
+  'meninas',
+  'babylook',
+  'baby look',
 ];
 
 const YOUTH_KEYWORDS = [
   'kids',
   'kid',
+  "kid's",
+  "kids'",
   'youth',
+  'youths',
+  "youth's",
+  'yth',
   'junior',
+  'juniors',
+  "junior's",
+  'jr',
+  'jnr',
   'child',
   'children',
+  "children's",
   'baby',
+  'babies',
   'mini',
+  'minikit',
   'toddler',
+  'toddlers',
+  'infant',
+  'infants',
+  'newborn',
+  'boy',
   'boys',
-  'girls',
+  "boy's",
+  "boys'",
+  'teen',
+  'teens',
+  'preschool',
+  'little',
+  'juvenil',
+  'juvenis',
+  'juveniles',
+  'infantil',
+  'infantis',
+  'infantiles',
+  'infanto',
+  'infantojuvenil',
+  'joven',
+  'jovenes',
+  'nino',
+  'ninos',
+  'chico',
+  'chicos',
+  'crianca',
+  'criancas',
+  'menino',
+  'meninos',
+  'bebe',
+  'bebes',
+  'cadete',
+  'alevin',
+  'benjamin',
+  'prebenjamin',
   'kinderen',
   'kinder',
+  'kind',
   'jongens',
-  'meisjes',
-  'niño',
-  'niños',
-  'niña',
-  'infantil',
+  'jongen',
+  'jeugd',
+  'peuter',
+  'kleuter',
+  'jungen',
+  'junge',
+  'jugend',
+  'nachwuchs',
   'bambini',
   'bambino',
   'ragazzo',
+  'ragazzi',
+  'giovanile',
+  'neonato',
   'enfant',
   'enfants',
-  'criança',
+  'garcon',
+  'garcons',
+  'jeune',
+  'jeunes',
+];
+
+const COMPOUND_WOMEN_REGEX =
+  /(?:^|[^a-z0-9])(?:damen|frauen|dames|vrouwen|meisjes)(?:trikot|shirt|kit|tenue)(?:$|[^a-z0-9])/i;
+
+const COMPOUND_YOUTH_REGEX =
+  /(?:^|[^a-z0-9])(?:kinder|jugend|jongens|baby|mini|junior)(?:trikot|shirt|kit|tenue)(?:$|[^a-z0-9])/i;
+
+const YOUTH_AGE_RANGE_REGEX =
+  /(?:^|[^a-z0-9])\d{1,2}\s*[-/]\s*\d{1,2}\s*(?:y|yr|yrs|years?|m|mos?|months?|anos|ans)(?:$|[^a-z0-9])/i;
+
+// Club names containing words like "Juniors" or "Boys" must not trigger youth exclusion.
+const SAFE_CLUB_PHRASES = [
+  'boca juniors',
+  'argentinos juniors',
+  "newell's old boys",
+  'newells old boys',
+  'old boys',
+  'all boys',
+  'young boys',
 ];
 
 export interface DiscountedProduct {
@@ -73,17 +327,97 @@ export interface DiscountedProduct {
   discountFoundAt: string;
 }
 
+function normalizeForMatching(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function buildKeywordRegex(keywords: string[]): RegExp {
-  const escaped = keywords.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  return new RegExp(`(?:^|[^a-z0-9áéíóúüñç])(?:${escaped.join('|')})(?:$|[^a-z0-9áéíóúüñç])`, 'i');
+  const escaped = keywords.map(escapeRegex);
+  return new RegExp(`(?:^|[^a-z0-9])(?:${escaped.join('|')})(?:$|[^a-z0-9])`, 'i');
+}
+
+function stripSafeClubContext(normalized: string, clubName?: string): string {
+  let cleaned = normalized;
+  if (clubName) {
+    const normalizedClub = normalizeForMatching(clubName).replace(/[-_/+.]+/g, ' ').trim();
+    if (normalizedClub.length >= 3) {
+      cleaned = cleaned.replace(new RegExp(escapeRegex(normalizedClub), 'gi'), ' ');
+    }
+  }
+  for (const phrase of SAFE_CLUB_PHRASES) {
+    cleaned = cleaned.replace(new RegExp(escapeRegex(phrase), 'gi'), ' ');
+  }
+  return cleaned;
+}
+
+function extractNormalizedPath(productUrl?: string): string {
+  if (!productUrl) return '';
+  try {
+    const pathname = decodeURIComponent(new URL(productUrl).pathname);
+    return normalizeForMatching(pathname).replace(/[-_/+.]+/g, ' ');
+  } catch {
+    return '';
+  }
 }
 
 const SHIRT_REGEX = buildKeywordRegex(SHIRT_KEYWORDS);
+const BR_SHIRT_REGEX = buildKeywordRegex(BR_SHIRT_KEYWORDS);
+const NON_SHIRT_REGEX = buildKeywordRegex(NON_SHIRT_KEYWORDS);
+const NON_SHIRT_URL_REGEX = buildKeywordRegex(NON_SHIRT_URL_KEYWORDS);
 const WOMEN_REGEX = buildKeywordRegex(WOMEN_KEYWORDS);
 const YOUTH_REGEX = buildKeywordRegex(YOUTH_KEYWORDS);
 
-export function isAdultMaleShirt(name: string): boolean {
-  return SHIRT_REGEX.test(name) && !WOMEN_REGEX.test(name) && !YOUTH_REGEX.test(name);
+export interface AdultMaleShirtContext {
+  productUrl?: string;
+  clubName?: string;
+  leagueName?: string;
+}
+
+export function isAdultMaleShirt(name: string, context?: AdultMaleShirtContext): boolean {
+  const normalizedName = normalizeForMatching(name);
+  const isBrazilLeague =
+    context?.leagueName != null && normalizeForMatching(context.leagueName) === 'brasileirao';
+
+  const shirtMatcher = isBrazilLeague ? BR_SHIRT_REGEX : SHIRT_REGEX;
+  const looksLikeShirt = shirtMatcher.test(normalizedName) || COMPOUND_SHIRT_REGEX.test(normalizedName);
+  if (!looksLikeShirt) return false;
+
+  if (NON_SHIRT_REGEX.test(normalizedName)) return false;
+
+  const cleanedName = stripSafeClubContext(normalizedName, context?.clubName);
+  if (
+    WOMEN_REGEX.test(cleanedName) ||
+    COMPOUND_WOMEN_REGEX.test(cleanedName) ||
+    YOUTH_REGEX.test(cleanedName) ||
+    COMPOUND_YOUTH_REGEX.test(cleanedName) ||
+    YOUTH_AGE_RANGE_REGEX.test(cleanedName)
+  ) {
+    return false;
+  }
+
+  const normalizedPath = extractNormalizedPath(context?.productUrl);
+  if (normalizedPath) {
+    const cleanedPath = stripSafeClubContext(normalizedPath, context?.clubName);
+    if (
+      NON_SHIRT_URL_REGEX.test(cleanedPath) ||
+      WOMEN_REGEX.test(cleanedPath) ||
+      COMPOUND_WOMEN_REGEX.test(cleanedPath) ||
+      YOUTH_REGEX.test(cleanedPath) ||
+      COMPOUND_YOUTH_REGEX.test(cleanedPath) ||
+      YOUTH_AGE_RANGE_REGEX.test(cleanedPath)
+    ) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 interface DiscountRow {
@@ -173,7 +507,15 @@ export async function getDiscountedProducts(
       })
       .filter((item) => item.currentPriceUsd == null || item.currentPriceUsd >= MIN_PLAUSIBLE_USD);
 
-    return adultMaleShirtsOnly ? withUsd.filter((r) => isAdultMaleShirt(r.name)) : withUsd;
+    return adultMaleShirtsOnly
+      ? withUsd.filter((r) =>
+          isAdultMaleShirt(r.name, {
+            productUrl: r.productUrl,
+            clubName: r.clubName,
+            leagueName: r.leagueName,
+          }),
+        )
+      : withUsd;
   } catch (error) {
     console.error('Failed to load discounted products', error);
     return [];
