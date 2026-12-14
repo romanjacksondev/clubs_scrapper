@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface DiscountedProduct {
   id: number;
@@ -19,24 +19,29 @@ export interface DiscountedProduct {
 export function useDiscountedProducts(
   minDiscount = 30,
   adultMaleShirts = false,
+  maxAgeDays = 7,
   initialData: DiscountedProduct[] = [],
 ) {
   const [discountedProducts, setDiscountedProducts] = useState<DiscountedProduct[]>(initialData);
-  const [loading, setLoading] = useState(initialData.length === 0);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const isInitialDefaultMount = useRef(true);
 
   const refresh = useCallback(() => {
-    if (initialData.length === 0) {
-      setLoading(true);
-    }
+    setLoading(true);
     setError('');
-    const url = `/api/discounts?minDiscount=${minDiscount}${adultMaleShirts ? '&adultMaleShirts=true' : ''}`;
-    fetch(url)
+    const params = new URLSearchParams({
+      minDiscount: String(minDiscount),
+      maxAgeDays: String(maxAgeDays),
+    });
+    if (adultMaleShirts) params.set('adultMaleShirts', 'true');
+
+    fetch(`/api/discounts?${params.toString()}`)
       .then((res) => {
         if (!res.ok) throw new Error('Failed to load deals');
         return res.json();
       })
-      .then((data) => {
+      .then((data: DiscountedProduct[]) => {
         setDiscountedProducts(data);
         setLoading(false);
       })
@@ -44,17 +49,18 @@ export function useDiscountedProducts(
         setError(e.message);
         setLoading(false);
       });
-  }, [initialData.length, minDiscount, adultMaleShirts]);
+  }, [minDiscount, adultMaleShirts, maxAgeDays]);
 
   useEffect(() => {
-    setDiscountedProducts(initialData);
-    setLoading(initialData.length === 0);
-    setError('');
-  }, [initialData]);
-
-  useEffect(() => {
+    // Skip the redundant initial fetch when SSR already provided data for the default filters.
+    if (isInitialDefaultMount.current) {
+      isInitialDefaultMount.current = false;
+      if (minDiscount === 30 && !adultMaleShirts && maxAgeDays === 7 && initialData.length > 0) {
+        return;
+      }
+    }
     refresh();
-  }, [refresh]);
+  }, [refresh, minDiscount, adultMaleShirts, maxAgeDays, initialData.length]);
 
   return { discountedProducts, loading, error, refresh };
 }

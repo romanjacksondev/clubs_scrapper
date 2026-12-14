@@ -1,8 +1,8 @@
 name: Scrape clubs
 
 on:
-  schedule:
-    - cron: '0 5 * * *' # daily at 05:00 UTC
+  # Daily scheduled scraping now runs on Hetzner via Docker + cron (see docs/hetzner-deploy.md).
+  # Keep workflow_dispatch available for manual fallback triggers if needed.
   workflow_dispatch: # allow manual trigger from the Actions tab
 
 jobs:

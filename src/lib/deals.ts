@@ -2,6 +2,9 @@ import { getExchangeRates } from './exchangeRates';
 import { prisma } from './prisma';
 
 const DEFAULT_DISCOUNT_THRESHOLD = 0.3;
+export const DEFAULT_MAX_AGE_DAYS = 7;
+const MAX_PLAUSIBLE_DISCOUNT = 0.95;
+const MIN_PLAUSIBLE_USD = 3;
 
 const SHIRT_KEYWORDS = ['shirt', 'jersey', 'maillot', 'trikot', 'camiseta', 'maglia', 'camisa'];
 
@@ -100,10 +103,13 @@ interface DiscountRow {
 export async function getDiscountedProducts(
   minDiscount = 30,
   adultMaleShirtsOnly = false,
+  maxAgeDays = DEFAULT_MAX_AGE_DAYS,
 ): Promise<DiscountedProduct[]> {
   try {
     const parsed = minDiscount > 0 ? minDiscount / 100 : DEFAULT_DISCOUNT_THRESHOLD;
     const threshold = parsed > 0 && parsed <= 1 ? parsed : DEFAULT_DISCOUNT_THRESHOLD;
+    const safeMaxAgeDays =
+      Number.isFinite(maxAgeDays) && maxAgeDays >= 0 ? Math.floor(maxAgeDays) : DEFAULT_MAX_AGE_DAYS;
 
     const [rows, ratesMap] = await Promise.all([
       prisma.$queryRaw<DiscountRow[]>`
@@ -141,23 +147,31 @@ export async function getDiscountedProducts(
           LIMIT  1
         ) ph_curr ON true
         WHERE p."deletedAt" IS NULL
+          AND p."missingSince" IS NULL
           AND c."deletedAt" IS NULL
           AND l."deletedAt" IS NULL
           AND (ph_prev.price - p.price) / ph_prev.price >= ${threshold}
-        ORDER BY "discountFoundAt" DESC
+          AND (ph_prev.price - p.price) / ph_prev.price < ${MAX_PLAUSIBLE_DISCOUNT}
+          AND (
+            ${safeMaxAgeDays}::int = 0
+            OR COALESCE(ph_curr."recordedAt", p."updatedAt") >= NOW() - (${safeMaxAgeDays}::int * INTERVAL '1 day')
+          )
+        ORDER BY "discountFoundAt" DESC, "discountPercent" DESC
       `,
       getExchangeRates().catch(() => null),
     ]);
 
-    const withUsd = rows.map((row) => {
-      const rate = ratesMap?.get(row.currency);
-      return {
-        ...row,
-        discountFoundAt: row.discountFoundAt.toISOString(),
-        currentPriceUsd: rate != null ? Math.round(row.currentPrice * rate * 100) / 100 : null,
-        previousPriceUsd: rate != null ? Math.round(row.previousPrice * rate * 100) / 100 : null,
-      } satisfies DiscountedProduct;
-    });
+    const withUsd = rows
+      .map((row) => {
+        const rate = ratesMap?.get(row.currency);
+        return {
+          ...row,
+          discountFoundAt: row.discountFoundAt.toISOString(),
+          currentPriceUsd: rate != null ? Math.round(row.currentPrice * rate * 100) / 100 : null,
+          previousPriceUsd: rate != null ? Math.round(row.previousPrice * rate * 100) / 100 : null,
+        } satisfies DiscountedProduct;
+      })
+      .filter((item) => item.currentPriceUsd == null || item.currentPriceUsd >= MIN_PLAUSIBLE_USD);
 
     return adultMaleShirtsOnly ? withUsd.filter((r) => isAdultMaleShirt(r.name)) : withUsd;
   } catch (error) {
