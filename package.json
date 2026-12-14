@@ -4,9 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "scrape:daily": "tsx scripts/run-scrape.ts",
+    "scrape:benchmark": "tsx scripts/benchmark-scrapers.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

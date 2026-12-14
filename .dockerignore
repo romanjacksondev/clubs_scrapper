@@ -1,0 +1,15 @@
+node_modules
+.next
+.git
+.env
+.env.*
+!.env.example
+prod_backup.dump
+*.tsbuildinfo
+.DS_Store
+.vscode
+docs
+tests
+README.md
+studs.md
+inspection.js
