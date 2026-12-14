@@ -1,6 +1,6 @@
 import type { Product } from './Product';
 import { fetchJson } from './core/httpClient';
-import { normalizeProducts, parsePrice, resolveUrl } from './core/parsers';
+import { normalizeProducts, normalizeSizes, parsePrice, resolveUrl } from './core/parsers';
 
 /**
  * Generic scraper for clubs whose official store runs on the JonasSports platform
@@ -22,6 +22,31 @@ function extractImageUrl(doc: any, base: string): string | null {
     if (resolved) return resolved;
   }
   return null;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function extractJonasSizes(doc: any): string[] {
+  const candidates: unknown[] = [];
+  const rawLists = [doc.available_sizes, doc.sizes, doc.size_options, doc.variants];
+  for (const list of rawLists) {
+    if (!Array.isArray(list)) continue;
+    for (const entry of list) {
+      if (typeof entry === 'string') {
+        candidates.push(entry);
+      } else if (entry && typeof entry === 'object') {
+        const qty =
+          typeof entry.stock === 'number'
+            ? entry.stock
+            : typeof entry.qty === 'number'
+              ? entry.qty
+              : null;
+        if (qty === null || qty > 0) {
+          candidates.push(entry.size ?? entry.name ?? entry.label ?? entry.title);
+        }
+      }
+    }
+  }
+  return normalizeSizes(candidates);
 }
 
 export interface JonasShopOptions {
@@ -71,13 +96,19 @@ export async function scrapeJonasShop(
   const docs = data?.results?.docs ?? [];
 
   return normalizeProducts(
-    docs.map((doc) => ({
-      name: typeof doc.title === 'string' ? doc.title : '',
-      price: parsePrice(doc.price?.rrp) ?? 0,
-      productUrl: resolveUrl(doc.link, base) ?? '',
-      imageUrl: extractImageUrl(doc, base),
-      currency,
-    })),
+    docs.map((doc) => {
+      const availableSizes = extractJonasSizes(doc);
+      return {
+        name: typeof doc.title === 'string' ? doc.title : '',
+        price: parsePrice(doc.price?.rrp) ?? 0,
+        productUrl: resolveUrl(doc.link, base) ?? '',
+        imageUrl: extractImageUrl(doc, base),
+        currency,
+        // JonasSports API is queried with display_oos='N', so returned items are in stock.
+        inStock: true,
+        ...(availableSizes.length > 0 ? { availableSizes } : {}),
+      };
+    }),
     currency,
   );
 }

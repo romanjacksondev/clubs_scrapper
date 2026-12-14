@@ -13,6 +13,8 @@ type ProductGroup = {
   key: string;
   clubName: string;
   leagueName: string;
+  shipsToArgentina: DiscountedProduct['shipsToArgentina'];
+  shippingNote: string | null;
   products: DiscountedProduct[];
   bestDiscount: number;
   lowestUsdPrice: number | null;
@@ -21,6 +23,7 @@ type ProductGroup = {
 
 type SortKey = 'recent' | 'discount' | 'price';
 type ViewMode = 'feed' | 'grouped';
+type ShippingFilter = 'all' | 'ar' | 'local';
 
 const AGE_OPTIONS: Array<{ value: number; label: string }> = [
   { value: 7, label: '7d' },
@@ -29,10 +32,13 @@ const AGE_OPTIONS: Array<{ value: number; label: string }> = [
   { value: 0, label: 'All' },
 ];
 
+const SIZE_FILTER_OPTIONS = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'] as const;
+
 const DEFAULT_MIN_DISCOUNT = 30;
 const DEFAULT_MAX_AGE_DAYS = 7;
 const DEFAULT_SORT: SortKey = 'recent';
 const DEFAULT_VIEW: ViewMode = 'feed';
+const DEFAULT_SHIPPING: ShippingFilter = 'all';
 const NEW_DEAL_WINDOW_MS = 48 * 60 * 60 * 1000;
 
 function formatFoundDate(value: string) {
@@ -56,103 +62,228 @@ function isNewDeal(value: string): boolean {
   return Date.now() - new Date(value).getTime() <= NEW_DEAL_WINDOW_MS;
 }
 
+function isLocalArgentinaClub(product: Pick<DiscountedProduct, 'leagueName' | 'shipsToArgentina'>) {
+  return product.leagueName === 'Primera División' && product.shipsToArgentina === 'YES';
+}
+
+function ShippingBadge({
+  leagueName,
+  shipsToArgentina,
+  shippingNote,
+}: {
+  leagueName: string;
+  shipsToArgentina: DiscountedProduct['shipsToArgentina'];
+  shippingNote: string | null;
+}) {
+  if (shipsToArgentina === 'YES') {
+    if (leagueName === 'Primera División') {
+      return (
+        <span
+          title={shippingNote ?? 'Envío local en Argentina'}
+          className="inline-flex items-center gap-1 rounded-full bg-emerald-600/95 px-2.5 py-0.5 text-xs font-semibold text-white shadow-sm backdrop-blur-sm"
+        >
+          🇦🇷 Local AR
+        </span>
+      );
+    }
+    return (
+      <span
+        title={shippingNote ?? 'Envío internacional a Argentina'}
+        className="inline-flex items-center gap-1 rounded-full bg-sky-600/95 px-2.5 py-0.5 text-xs font-semibold text-white shadow-sm backdrop-blur-sm"
+      >
+        ✈️ Envía a AR
+      </span>
+    );
+  }
+
+  if (shipsToArgentina === 'NO') {
+    return (
+      <span
+        title={shippingNote ?? 'Solo envío en país de origen'}
+        className="inline-flex items-center gap-1 rounded-full bg-slate-800/85 px-2.5 py-0.5 text-xs font-medium text-slate-200 shadow-sm backdrop-blur-sm"
+      >
+        Solo origen
+      </span>
+    );
+  }
+
+  return null;
+}
+
 function DealCard({
   product,
   showClubHeader,
+  selectedSizes,
 }: {
   product: DiscountedProduct;
   showClubHeader: boolean;
+  selectedSizes: string[];
 }) {
+  const [imgFailed, setImgFailed] = useState(false);
   const fresh = isNewDeal(product.discountFoundAt);
+  const outOfStock = product.inStock === false;
+  const sizes = product.availableSizes ?? [];
+  const lowStock = !outOfStock && sizes.length > 0 && sizes.length <= 2;
 
   return (
-    <article className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition-colors hover:border-blue-300 dark:border-gray-700 dark:bg-gray-900 dark:hover:border-blue-800">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-        <div className="h-24 w-full shrink-0 overflow-hidden rounded-2xl border border-gray-200 bg-gray-50 sm:h-24 sm:w-24 dark:border-gray-700 dark:bg-gray-800">
-          {product.imageUrl ? (
-            <img
-              src={product.imageUrl}
-              alt={product.name}
-              loading="lazy"
-              className="h-full w-full object-cover"
-            />
+    <article
+      className={`group/card flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition-all hover:border-blue-400 hover:shadow-md dark:border-gray-700/80 dark:bg-gray-900 dark:hover:border-blue-600 ${
+        outOfStock ? 'opacity-65' : ''
+      }`}
+    >
+      {/* Visual image stage (Propuesta B) */}
+      <a
+        href={product.productUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="relative block h-52 w-full overflow-hidden border-b border-gray-100 bg-white dark:border-gray-800 dark:bg-slate-100"
+      >
+        {product.imageUrl && !imgFailed ? (
+          <img
+            src={product.imageUrl}
+            alt={product.name}
+            loading="lazy"
+            onError={() => setImgFailed(true)}
+            className="h-full w-full object-contain p-3 transition-transform duration-200 group-hover/card:scale-[1.03]"
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-gray-50 text-xs font-medium uppercase tracking-wide text-gray-400 dark:bg-gray-800 dark:text-gray-500">
+            <span className="text-2xl">📦</span>
+            <span>No image</span>
+          </div>
+        )}
+
+        {/* Top-left: Shipping badge */}
+        <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap gap-1.5">
+          <ShippingBadge
+            leagueName={product.leagueName}
+            shipsToArgentina={product.shipsToArgentina}
+            shippingNote={product.shippingNote}
+          />
+        </div>
+
+        {/* Top-right: Discount badge */}
+        <span className="pointer-events-none absolute right-3 top-3 inline-flex rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold text-white shadow-sm">
+          -{product.discountPercent}%
+        </span>
+
+        {/* Bottom-left: Stock / freshness pill */}
+        <div className="pointer-events-none absolute bottom-2.5 left-3 flex items-center gap-1.5">
+          {outOfStock ? (
+            <span className="inline-flex rounded-full bg-rose-600/95 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-white shadow-sm">
+              Sin stock
+            </span>
+          ) : fresh ? (
+            <span
+              title={`Found ${formatFoundDate(product.discountFoundAt)}`}
+              className="inline-flex items-center gap-1 rounded-full bg-emerald-600/90 px-2.5 py-0.5 text-xs font-bold text-white shadow-sm backdrop-blur-sm"
+            >
+              NEW · {formatRelativeAge(product.discountFoundAt)}
+            </span>
           ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-[11px] font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500">
-              <span className="text-base">📦</span>
-              <span>No image</span>
+            <span
+              title={`Found ${formatFoundDate(product.discountFoundAt)}`}
+              className="inline-flex rounded-full bg-slate-900/75 px-2.5 py-0.5 text-xs font-medium text-slate-100 backdrop-blur-sm"
+            >
+              {formatRelativeAge(product.discountFoundAt)}
+            </span>
+          )}
+        </div>
+      </a>
+
+      {/* Body */}
+      <div className="flex flex-1 flex-col p-4">
+        {showClubHeader && (
+          <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+            <span className="truncate font-semibold text-blue-600 dark:text-blue-400">
+              {product.clubName}
+            </span>
+            <span className="shrink-0 truncate text-gray-500 dark:text-gray-400">
+              {product.leagueName}
+            </span>
+          </div>
+        )}
+
+        <h4
+          title={product.name}
+          className="line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-snug text-gray-900 dark:text-white"
+        >
+          {product.name}
+        </h4>
+
+        {/* Sizes & stock indicator */}
+        <div className="mt-3 mb-4 flex flex-wrap items-center justify-between gap-2">
+          {outOfStock ? (
+            <span className="text-xs italic text-rose-500 dark:text-rose-400">
+              Agotado en tienda
+            </span>
+          ) : sizes.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1" aria-label="Available sizes">
+              {sizes.map((size) => {
+                const matched = selectedSizes.includes(size);
+                return (
+                  <span
+                    key={size}
+                    className={`inline-flex min-w-[26px] items-center justify-center rounded-md border px-1.5 py-0.5 text-xs font-semibold ${
+                      matched
+                        ? 'border-blue-500 bg-blue-600 text-white'
+                        : 'border-gray-200 bg-gray-100 text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200'
+                    }`}
+                  >
+                    {size}
+                  </span>
+                );
+              })}
             </div>
+          ) : (
+            <span className="text-xs text-gray-400 dark:text-gray-500">
+              Talles en tienda
+            </span>
+          )}
+
+          {!outOfStock && lowStock && (
+            <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
+              ● Últimos talles
+            </span>
+          )}
+          {!outOfStock && !lowStock && product.inStock === true && (
+            <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+              ● En stock
+            </span>
           )}
         </div>
 
-        <div className="min-w-0 flex-1">
-          {showClubHeader && (
-            <div className="mb-1.5 flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex rounded-full bg-gray-100 px-2 py-0.5 font-semibold uppercase tracking-wide text-gray-600 dark:bg-gray-800 dark:text-gray-300">
-                {product.leagueName}
-              </span>
-              <span className="font-semibold text-blue-600 dark:text-blue-400">
-                {product.clubName}
-              </span>
-            </div>
-          )}
-
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h4 className="text-base font-semibold leading-snug text-gray-900 dark:text-white">
-                {product.name}
-              </h4>
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-                {fresh && (
-                  <span className="inline-flex rounded-full bg-emerald-100 px-2 py-0.5 font-bold uppercase tracking-wide text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                    New
-                  </span>
-                )}
-                <span title={`Found ${formatFoundDate(product.discountFoundAt)}`}>
-                  {formatRelativeAge(product.discountFoundAt)} ·{' '}
-                  {formatFoundDate(product.discountFoundAt)}
-                </span>
-              </div>
-            </div>
-            <span className="inline-flex shrink-0 rounded-full bg-red-100 px-2.5 py-1 text-xs font-bold text-red-700 dark:bg-red-950 dark:text-red-300">
-              -{product.discountPercent}%
-            </span>
+        {/* Price + Actions footer pinned to bottom */}
+        <div className="mt-auto flex items-end justify-between gap-3 border-t border-gray-100 pt-3.5 dark:border-gray-800">
+          <div className="min-w-0">
+            <p className="text-xs line-through text-gray-400 dark:text-gray-500">
+              {formatPrice(product.previousPrice, product.currency)}
+            </p>
+            <p className="text-base font-bold leading-tight text-green-700 dark:text-green-400">
+              {formatPrice(product.currentPrice, product.currency)}
+            </p>
+            {product.currentPriceUsd != null && (
+              <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                ~{formatPrice(product.currentPriceUsd, 'USD')}
+              </p>
+            )}
           </div>
 
-          <div className="mt-4 grid grid-cols-3 gap-3 text-sm">
-            <div>
-              <p className="text-gray-400 dark:text-gray-500">Was</p>
-              <p className="line-through text-gray-500 dark:text-gray-400">
-                {formatPrice(product.previousPrice, product.currency)}
-              </p>
-            </div>
-            <div>
-              <p className="text-gray-400 dark:text-gray-500">Now</p>
-              <p className="font-semibold text-green-700 dark:text-green-400">
-                {formatPrice(product.currentPrice, product.currency)}
-              </p>
-            </div>
-            <div>
-              <p className="text-gray-400 dark:text-gray-500">~USD</p>
-              <p className="font-medium text-gray-900 dark:text-white">
-                {product.currentPriceUsd != null ? formatPrice(product.currentPriceUsd, 'USD') : '—'}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-4 flex gap-3">
+          <div className="flex shrink-0 items-center gap-1.5">
             <a
               href={product.productUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-500"
+              className="inline-flex items-center rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-500"
             >
-              View product
+              Ver tienda
             </a>
             <Link
               href={`/products/${product.id}/history`}
-              className="inline-flex items-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 transition-colors hover:border-purple-400 hover:text-purple-600 dark:border-gray-600 dark:text-gray-200 dark:hover:border-purple-500 dark:hover:text-purple-300"
+              title="Ver historial de precios"
+              className="inline-flex items-center rounded-lg border border-gray-300 px-2.5 py-2 text-xs font-semibold text-gray-700 transition-colors hover:border-purple-400 hover:text-purple-600 dark:border-gray-600 dark:text-gray-200 dark:hover:border-purple-500 dark:hover:text-purple-300"
             >
-              History
+              Hist.
             </Link>
           </div>
         </div>
@@ -171,6 +302,10 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
   const [selectedClub, setSelectedClub] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [adultMaleShirts, setAdultMaleShirts] = useState(false);
+  const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
+  const [includeUnknownSizes, setIncludeUnknownSizes] = useState(false);
+  const [shippingFilter, setShippingFilter] = useState<ShippingFilter>(DEFAULT_SHIPPING);
+  const [hideOutOfStock, setHideOutOfStock] = useState(true);
   const [sortBy, setSortBy] = useState<SortKey>(DEFAULT_SORT);
   const [viewMode, setViewMode] = useState<ViewMode>(DEFAULT_VIEW);
 
@@ -197,6 +332,28 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
     setSearchQuery(params.get('q') ?? '');
     setAdultMaleShirts(params.get('adultMaleShirts') === 'true');
 
+    const sizesParam = params.get('sizes');
+    if (sizesParam) {
+      const valid = sizesParam
+        .split(',')
+        .map((s) => s.trim().toUpperCase())
+        .filter((s) => (SIZE_FILTER_OPTIONS as readonly string[]).includes(s));
+      setSelectedSizes(valid);
+    }
+
+    if (params.get('includeUnknownSizes') === 'true') {
+      setIncludeUnknownSizes(true);
+    }
+
+    const shipParam = params.get('shipping');
+    if (shipParam === 'ar' || shipParam === 'local') {
+      setShippingFilter(shipParam);
+    }
+
+    if (params.get('includeOos') === 'true') {
+      setHideOutOfStock(false);
+    }
+
     const sortParam = params.get('sortBy');
     if (sortParam === 'discount' || sortParam === 'price' || sortParam === 'recent') {
       setSortBy(sortParam);
@@ -222,6 +379,12 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
     if (selectedClub) params.set('club', selectedClub);
     if (searchQuery) params.set('q', searchQuery);
     if (adultMaleShirts) params.set('adultMaleShirts', 'true');
+    if (selectedSizes.length > 0) params.set('sizes', selectedSizes.join(','));
+    if (includeUnknownSizes && selectedSizes.length > 0) {
+      params.set('includeUnknownSizes', 'true');
+    }
+    if (shippingFilter !== DEFAULT_SHIPPING) params.set('shipping', shippingFilter);
+    if (!hideOutOfStock) params.set('includeOos', 'true');
     if (sortBy !== DEFAULT_SORT) params.set('sortBy', sortBy);
     if (viewMode !== DEFAULT_VIEW) params.set('view', viewMode);
 
@@ -230,15 +393,25 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
     router.replace(nextUrl, { scroll: false });
   }, [
     adultMaleShirts,
+    hideOutOfStock,
+    includeUnknownSizes,
     maxAgeDays,
     minDiscount,
     router,
     searchQuery,
     selectedClub,
     selectedLeague,
+    selectedSizes,
+    shippingFilter,
     sortBy,
     viewMode,
   ]);
+
+  function toggleSize(size: string) {
+    setSelectedSizes((prev) =>
+      prev.includes(size) ? prev.filter((s) => s !== size) : [...prev, size],
+    );
+  }
 
   function resetFilters() {
     setMinDiscount(DEFAULT_MIN_DISCOUNT);
@@ -247,6 +420,10 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
     setSelectedClub('');
     setSearchQuery('');
     setAdultMaleShirts(false);
+    setSelectedSizes([]);
+    setIncludeUnknownSizes(false);
+    setShippingFilter(DEFAULT_SHIPPING);
+    setHideOutOfStock(true);
     setSortBy(DEFAULT_SORT);
   }
 
@@ -318,14 +495,71 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
         onClear: () => setAdultMaleShirts(false),
       });
     }
+    if (selectedSizes.length > 0) {
+      filters.push({
+        key: 'sizes',
+        label: `Talle: ${selectedSizes.join(', ')}`,
+        onClear: () => setSelectedSizes([]),
+      });
+    }
+    if (shippingFilter === 'ar') {
+      filters.push({
+        key: 'shipping',
+        label: '🇦🇷 Envía a AR',
+        onClear: () => setShippingFilter('all'),
+      });
+    } else if (shippingFilter === 'local') {
+      filters.push({
+        key: 'shipping',
+        label: '🇦🇷 Solo tiendas AR',
+        onClear: () => setShippingFilter('all'),
+      });
+    }
+    if (!hideOutOfStock) {
+      filters.push({
+        key: 'oos',
+        label: 'Incluyendo sin stock',
+        onClear: () => setHideOutOfStock(true),
+      });
+    }
 
     return filters;
-  }, [adultMaleShirts, maxAgeDays, minDiscount, searchQuery, selectedClub, selectedLeague]);
+  }, [
+    adultMaleShirts,
+    hideOutOfStock,
+    maxAgeDays,
+    minDiscount,
+    searchQuery,
+    selectedClub,
+    selectedLeague,
+    selectedSizes,
+    shippingFilter,
+  ]);
 
   const filteredProducts = useMemo(() => {
-    let list = selectedLeague
-      ? discountedProducts.filter((p) => p.leagueName === selectedLeague)
-      : discountedProducts;
+    let list = discountedProducts;
+
+    if (hideOutOfStock) {
+      list = list.filter((p) => p.inStock !== false);
+    }
+
+    if (shippingFilter === 'ar') {
+      list = list.filter((p) => p.shipsToArgentina === 'YES');
+    } else if (shippingFilter === 'local') {
+      list = list.filter((p) => isLocalArgentinaClub(p));
+    }
+
+    if (selectedSizes.length > 0) {
+      list = list.filter((p) => {
+        const sizes = p.availableSizes ?? [];
+        if (sizes.length === 0) return includeUnknownSizes;
+        return sizes.some((s) => selectedSizes.includes(s));
+      });
+    }
+
+    if (selectedLeague) {
+      list = list.filter((p) => p.leagueName === selectedLeague);
+    }
     if (selectedClub) {
       list = list.filter((p) => p.clubName === selectedClub);
     }
@@ -359,7 +593,17 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
         b.discountPercent - a.discountPercent
       );
     });
-  }, [discountedProducts, searchQuery, selectedClub, selectedLeague, sortBy]);
+  }, [
+    discountedProducts,
+    hideOutOfStock,
+    includeUnknownSizes,
+    searchQuery,
+    selectedClub,
+    selectedLeague,
+    selectedSizes,
+    shippingFilter,
+    sortBy,
+  ]);
 
   const groupedProducts = useMemo(() => {
     const groups = new Map<string, ProductGroup>();
@@ -387,6 +631,8 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
           key,
           clubName: product.clubName,
           leagueName: product.leagueName,
+          shipsToArgentina: product.shipsToArgentina,
+          shippingNote: product.shippingNote,
           products: [product],
           bestDiscount: product.discountPercent,
           lowestUsdPrice: product.currentPriceUsd,
@@ -412,27 +658,120 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
   }, [filteredProducts, sortBy]);
 
   const selectClass =
-    'h-11 w-full rounded-xl border border-slate-600/70 bg-slate-800/90 pl-10 pr-8 text-sm text-slate-100 transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500';
+    'h-10 w-full rounded-xl border border-slate-600/70 bg-slate-800/90 pl-9 pr-8 text-sm text-slate-100 transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500';
 
   const isFiltered = activeFilters.length > 0 || sortBy !== DEFAULT_SORT;
 
   return (
     <section aria-label="Deals explorer">
+      {/* Propuesta B: Compact e-commerce filter toolbar */}
       <div className="mb-6">
-        <div className="rounded-2xl border border-slate-700/70 bg-gradient-to-br from-slate-900/95 via-slate-900 to-slate-950 p-5 shadow-[0_10px_40px_rgba(2,6,23,0.45)] space-y-4">
-          {/* Header row */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
-                Filters
-              </p>
-              {(loading || minDiscount !== debouncedDiscount) && (
-                <span className="text-xs font-medium text-blue-300">Updating…</span>
+        <div className="space-y-4 rounded-2xl border border-slate-700/70 bg-gradient-to-br from-slate-900/95 via-slate-900 to-slate-950 p-5 shadow-[0_10px_40px_rgba(2,6,23,0.45)]">
+          {/* Row 1: Search + primary quick toggles */}
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+            <div className="relative flex-1">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+                🔎
+              </span>
+              <input
+                type="search"
+                placeholder="Buscar camiseta, club o liga…"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-11 w-full rounded-xl border border-slate-600/70 bg-slate-800/90 pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAdultMaleShirts((v) => !v)}
+                className={`h-11 rounded-xl border px-3.5 text-xs font-semibold transition-all sm:text-sm ${
+                  adultMaleShirts
+                    ? 'border-blue-400 bg-blue-500/20 text-blue-100 shadow-[0_0_0_1px_rgba(96,165,250,0.35)]'
+                    : 'border-slate-600/70 bg-slate-800/90 text-slate-100 hover:border-blue-500/60'
+                }`}
+              >
+                👕 Men&apos;s shirts
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setShippingFilter((prev) =>
+                    prev === 'all' ? 'ar' : prev === 'ar' ? 'local' : 'all',
+                  )
+                }
+                title="Clic para alternar: Todas → Envía a AR → Solo tiendas AR"
+                className={`h-11 rounded-xl border px-3.5 text-xs font-semibold transition-all sm:text-sm ${
+                  shippingFilter !== 'all'
+                    ? 'border-sky-400 bg-sky-500/20 text-sky-100 shadow-[0_0_0_1px_rgba(56,189,248,0.35)]'
+                    : 'border-slate-600/70 bg-slate-800/90 text-slate-100 hover:border-sky-500/60'
+                }`}
+              >
+                {shippingFilter === 'local'
+                  ? '🇦🇷 Solo tiendas AR'
+                  : shippingFilter === 'ar'
+                    ? '🇦🇷 Envía a AR'
+                    : '🇦🇷 Envío a AR'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setHideOutOfStock((v) => !v)}
+                className={`h-11 rounded-xl border px-3.5 text-xs font-semibold transition-all sm:text-sm ${
+                  hideOutOfStock
+                    ? 'border-emerald-400/70 bg-emerald-500/15 text-emerald-100'
+                    : 'border-slate-600/70 bg-slate-800/90 text-slate-300 hover:border-slate-500'
+                }`}
+              >
+                {hideOutOfStock ? '✓ Solo en stock' : 'Con sin stock'}
+              </button>
+            </div>
+          </div>
+
+          {/* Row 2: Size pill strip + View mode + Reset */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-3.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Tu talle
+              </span>
+              {SIZE_FILTER_OPTIONS.map((size) => {
+                const active = selectedSizes.includes(size);
+                return (
+                  <button
+                    key={size}
+                    type="button"
+                    onClick={() => toggleSize(size)}
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                      active
+                        ? 'border-blue-400 bg-blue-600 text-white shadow-sm'
+                        : 'border-slate-700 bg-slate-800/80 text-slate-200 hover:border-blue-400/70 hover:text-white'
+                    }`}
+                  >
+                    {size}
+                  </button>
+                );
+              })}
+
+              {selectedSizes.length > 0 && (
+                <label className="ml-2 inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={includeUnknownSizes}
+                    onChange={(e) => setIncludeUnknownSizes(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-blue-600 focus:ring-blue-500"
+                  />
+                  <span>Incluir sin talle informado</span>
+                </label>
               )}
             </div>
 
             <div className="flex items-center gap-2">
-              {/* View mode segmented toggle */}
+              {(loading || minDiscount !== debouncedDiscount) && (
+                <span className="text-xs font-medium text-blue-300">Updating…</span>
+              )}
+
               <div
                 role="group"
                 aria-label="View mode"
@@ -474,8 +813,8 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
             </div>
           </div>
 
-          {/* Row 1: Min discount slider + Freshness pills */}
-          <div className="grid gap-4 md:grid-cols-[1fr_auto] md:items-end">
+          {/* Row 3: Discount slider + Freshness pills */}
+          <div className="grid gap-4 border-t border-slate-800 pt-3.5 md:grid-cols-[1fr_auto] md:items-end">
             <div className="space-y-1.5">
               <span className="text-xs uppercase tracking-[0.12em] text-slate-400">
                 Min. discount
@@ -493,7 +832,7 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
                   }}
                   className="h-2 w-full cursor-pointer appearance-none rounded-full [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-blue-500 [&::-webkit-slider-thumb]:shadow-lg [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-blue-500"
                 />
-                <span className="w-16 text-right text-3xl font-bold leading-none text-blue-400">
+                <span className="w-16 text-right text-2xl font-bold leading-none text-blue-400">
                   {minDiscount}%
                 </span>
               </div>
@@ -513,7 +852,7 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
                     key={opt.value}
                     type="button"
                     onClick={() => setMaxAgeDays(opt.value)}
-                    className={`rounded-lg px-3 py-1.5 transition-colors ${
+                    className={`rounded-lg px-3 py-1 transition-colors ${
                       maxAgeDays === opt.value
                         ? 'bg-blue-600 text-white shadow-sm'
                         : 'text-slate-300 hover:text-white'
@@ -526,10 +865,10 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
             </div>
           </div>
 
-          {/* Row 2: 3 spacious selects (never truncated) */}
+          {/* Row 4: 3 spacious selects */}
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="relative">
-              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">
                 🏆
               </span>
               <select
@@ -551,7 +890,7 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
             </div>
 
             <div className="relative">
-              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">
                 🛡️
               </span>
               <select
@@ -570,7 +909,7 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
             </div>
 
             <div className="relative">
-              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">
                 📊
               </span>
               <select
@@ -584,34 +923,6 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
                 <option value="price">Lowest price (USD)</option>
               </select>
             </div>
-          </div>
-
-          {/* Row 3: Search + Men's shirts toggle */}
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <div className="relative flex-1">
-              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">
-                🔎
-              </span>
-              <input
-                type="search"
-                placeholder="Search product, club or league…"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-11 w-full rounded-xl border border-slate-600/70 bg-slate-800/90 pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-400 transition-all focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setAdultMaleShirts((v) => !v)}
-              className={`h-11 shrink-0 rounded-xl border px-4 text-sm font-semibold transition-all ${
-                adultMaleShirts
-                  ? 'border-blue-400 bg-blue-500/20 text-blue-100 shadow-[0_0_0_1px_rgba(96,165,250,0.35)]'
-                  : 'border-slate-600/70 bg-slate-800/90 text-slate-100 hover:border-blue-500/60'
-              }`}
-            >
-              👕 Men&apos;s shirts
-            </button>
           </div>
 
           {/* Active filter chips + live result summary */}
@@ -647,19 +958,22 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
           We could not load the deals right now. Please try again in a moment.
         </div>
       ) : loading && discountedProducts.length === 0 ? (
-        <div className="grid gap-4 lg:grid-cols-2" role="status" aria-live="polite" aria-busy="true">
-          {[0, 1, 2, 3].map((item) => (
+        <div
+          className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+          role="status"
+          aria-live="polite"
+          aria-busy="true"
+        >
+          {[0, 1, 2, 3, 4, 5].map((item) => (
             <div
               key={item}
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900"
+              className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900"
             >
-              <div className="flex gap-4">
-                <div className="h-24 w-24 animate-pulse rounded-2xl bg-slate-100 dark:bg-slate-800" />
-                <div className="flex-1 space-y-3">
-                  <div className="h-4 w-3/4 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
-                  <div className="h-4 w-1/2 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
-                  <div className="h-9 w-24 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
-                </div>
+              <div className="h-52 w-full animate-pulse bg-slate-100 dark:bg-slate-800" />
+              <div className="space-y-3 p-4">
+                <div className="h-3 w-1/3 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                <div className="h-4 w-5/6 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                <div className="h-8 w-1/2 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
               </div>
             </div>
           ))}
@@ -672,6 +986,15 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
               : 'No deals match your filters.'}
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {selectedSizes.length > 0 && !includeUnknownSizes && (
+              <button
+                type="button"
+                onClick={() => setIncludeUnknownSizes(true)}
+                className="rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-500"
+              >
+                Incluir clubes sin talle informado
+              </button>
+            )}
             {maxAgeDays > 0 && maxAgeDays < 30 && (
               <button
                 type="button"
@@ -702,9 +1025,14 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
           </div>
         </div>
       ) : viewMode === 'feed' ? (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {filteredProducts.map((product) => (
-            <DealCard key={product.id} product={product} showClubHeader />
+            <DealCard
+              key={product.id}
+              product={product}
+              showClubHeader
+              selectedSizes={selectedSizes}
+            />
           ))}
         </div>
       ) : (
@@ -721,6 +1049,11 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
                     <span className="inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-gray-600 dark:bg-gray-800 dark:text-gray-300">
                       {group.leagueName}
                     </span>
+                    <ShippingBadge
+                      leagueName={group.leagueName}
+                      shipsToArgentina={group.shipsToArgentina}
+                      shippingNote={group.shippingNote}
+                    />
                     <span className="text-xs text-gray-400 dark:text-gray-500">
                       {group.products.length} product{group.products.length === 1 ? '' : 's'}
                     </span>
@@ -770,9 +1103,14 @@ export default function DealsSection({ initialDeals = [] }: DealsSectionProps) {
               </summary>
 
               <div className="border-t border-gray-200 bg-gray-50/70 px-5 py-5 dark:border-gray-800 dark:bg-gray-950/40">
-                <div className="grid gap-4 lg:grid-cols-2">
+                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                   {group.products.map((product) => (
-                    <DealCard key={product.id} product={product} showClubHeader={false} />
+                    <DealCard
+                      key={product.id}
+                      product={product}
+                      showClubHeader={false}
+                      selectedSizes={selectedSizes}
+                    />
                   ))}
                 </div>
               </div>

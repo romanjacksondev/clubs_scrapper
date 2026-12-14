@@ -1,8 +1,18 @@
 import type { Product } from '../Product';
 import { fetchJson, type HttpRequestOptions } from '../core/httpClient';
-import { normalizeProducts, parsePrice, resolveUrl } from '../core/parsers';
+import {
+  normalizeProducts,
+  normalizeSize,
+  normalizeSizes,
+  parsePrice,
+  resolveUrl,
+} from '../core/parsers';
 
 interface ShopifyVariant {
+  title?: string;
+  option1?: string | null;
+  option2?: string | null;
+  option3?: string | null;
   price?: string | number;
   available?: boolean;
 }
@@ -71,9 +81,31 @@ export async function scrapeShopifyStore(config: ShopifyScraperConfig): Promise<
         if (config.filter && !config.filter(item)) continue;
         if (!item.title || !item.handle) continue;
 
-        const firstAvailable = item.variants?.find((v) => v.available !== false);
-        const price = parsePrice(firstAvailable?.price ?? item.variants?.[0]?.price);
+        const variants = item.variants ?? [];
+        const hasAvailability = variants.some((v) => typeof v.available === 'boolean');
+        const availableVariants = variants.filter((v) => v.available !== false);
+        const firstAvailable = availableVariants[0];
+        const price = parsePrice(firstAvailable?.price ?? variants[0]?.price);
         if (price === null) continue;
+
+        const inStock = hasAvailability ? availableVariants.length > 0 : undefined;
+        const sizeCandidates = availableVariants.map(
+          (v) =>
+            normalizeSize(v.option1) ??
+            normalizeSize(v.option2) ??
+            normalizeSize(v.option3) ??
+            normalizeSize(v.title),
+        );
+        const availableSizes = inStock === false ? [] : normalizeSizes(sizeCandidates);
+        const anyVariantHadSize =
+          availableSizes.length > 0 ||
+          variants.some(
+            (v) =>
+              normalizeSize(v.option1) ??
+              normalizeSize(v.option2) ??
+              normalizeSize(v.option3) ??
+              normalizeSize(v.title),
+          );
 
         rawItems.push({
           name: item.title,
@@ -81,6 +113,8 @@ export async function scrapeShopifyStore(config: ShopifyScraperConfig): Promise<
           price,
           currency: config.currency,
           imageUrl: resolveUrl(item.images?.[0]?.src, base),
+          ...(inStock !== undefined ? { inStock } : {}),
+          ...(anyVariantHadSize || inStock === false ? { availableSizes } : {}),
         });
       }
 

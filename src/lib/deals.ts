@@ -311,6 +311,8 @@ const SAFE_CLUB_PHRASES = [
   'young boys',
 ];
 
+export type ShippingStatus = 'YES' | 'NO' | 'UNKNOWN';
+
 export interface DiscountedProduct {
   id: number;
   name: string;
@@ -320,8 +322,12 @@ export interface DiscountedProduct {
   currency: string;
   productUrl: string;
   imageUrl: string | null;
+  inStock: boolean | null;
+  availableSizes: string[];
   clubName: string;
   leagueName: string;
+  shipsToArgentina: ShippingStatus;
+  shippingNote: string | null;
   currentPriceUsd: number | null;
   previousPriceUsd: number | null;
   discountFoundAt: string;
@@ -429,9 +435,18 @@ interface DiscountRow {
   currency: string;
   productUrl: string;
   imageUrl: string | null;
+  inStock: boolean | null;
+  availableSizes: string[];
   clubName: string;
   leagueName: string;
+  shipsToArgentina: string;
+  shippingNote: string | null;
   discountFoundAt: Date;
+}
+
+function toShippingStatus(raw: string | null | undefined): ShippingStatus {
+  if (raw === 'YES' || raw === 'NO') return raw;
+  return 'UNKNOWN';
 }
 
 export async function getDiscountedProducts(
@@ -456,8 +471,12 @@ export async function getDiscountedProducts(
           p.currency                                                               AS "currency",
           p."productUrl"                                                           AS "productUrl",
           p."imageUrl"                                                             AS "imageUrl",
+          p."inStock"                                                              AS "inStock",
+          COALESCE(p."availableSizes", ARRAY[]::text[])                            AS "availableSizes",
           c.name                                                                   AS "clubName",
           l.name                                                                   AS "leagueName",
+          c."shipsToArgentina"                                                     AS "shipsToArgentina",
+          c."shippingNote"                                                         AS "shippingNote",
           COALESCE(ph_curr."recordedAt", p."updatedAt")                           AS "discountFoundAt"
         FROM "Product"  p
         JOIN "Club"     c  ON c.id = p."clubId"
@@ -500,6 +519,8 @@ export async function getDiscountedProducts(
         const rate = ratesMap?.get(row.currency);
         return {
           ...row,
+          availableSizes: Array.isArray(row.availableSizes) ? row.availableSizes : [],
+          shipsToArgentina: toShippingStatus(row.shipsToArgentina),
           discountFoundAt: row.discountFoundAt.toISOString(),
           currentPriceUsd: rate != null ? Math.round(row.currentPrice * rate * 100) / 100 : null,
           previousPriceUsd: rate != null ? Math.round(row.previousPrice * rate * 100) / 100 : null,

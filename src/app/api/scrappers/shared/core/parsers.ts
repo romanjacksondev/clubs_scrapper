@@ -74,10 +74,133 @@ export function resolveUrl(raw: unknown, baseUrl?: string): string | null {
   }
 }
 
+export const CANONICAL_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'] as const;
+
+const SIZE_ORDER = new Map<string, number>(CANONICAL_SIZES.map((s, idx) => [s, idx]));
+
+const EXACT_SIZE_MAP: Record<string, string> = {
+  // Standard & English
+  '2XS': 'XS',
+  XXS: 'XS',
+  XS: 'XS',
+  'X-SMALL': 'XS',
+  'EXTRA SMALL': 'XS',
+  S: 'S',
+  SM: 'S',
+  SMALL: 'S',
+  M: 'M',
+  MD: 'M',
+  MED: 'M',
+  MEDIUM: 'M',
+  MEDIANO: 'M',
+  L: 'L',
+  LG: 'L',
+  LARGE: 'L',
+  GRANDE: 'L',
+  XL: 'XL',
+  'X-LARGE': 'XL',
+  'EXTRA LARGE': 'XL',
+  '1XL': 'XL',
+  XXL: '2XL',
+  '2XL': '2XL',
+  'XX-LARGE': '2XL',
+  '2X': '2XL',
+  XXXL: '3XL',
+  '3XL': '3XL',
+  'XXX-LARGE': '3XL',
+  '3X': '3XL',
+  XXXXL: '4XL',
+  '4XL': '4XL',
+  '4X': '4XL',
+  // Brazilian Portuguese (PP / P / M / G / GG / XG / XGG / EG / EGG / 2GG / 3GG)
+  PP: 'XS',
+  P: 'S',
+  G: 'L',
+  GG: 'XL',
+  XG: '2XL',
+  EG: '2XL',
+  XGG: '2XL',
+  EGG: '2XL',
+  '2GG': '2XL',
+  G1: '2XL',
+  XXG: '3XL',
+  '3GG': '3XL',
+  G2: '3XL',
+  G3: '4XL',
+  // Spanish
+  CH: 'S',
+  CHICO: 'S',
+  GR: 'L',
+};
+
+const YOUTH_OR_NON_ADULT_SIZE_REGEX =
+  /\b(?:YOUTH|JUNIOR|JR|KIDS?|CHILD|BABY|INFANT|TODDLER|MINI|YS|YM|YL|YXL|JS|JM|JL|JXL|\d{1,2}\s*[-/]\s*\d{1,2}\s*(?:Y|M|A|YRS?|YEARS?|ANOS?|MONTHS?)|\d{1,2}Y|\d{2,3}\s*CM)\b/i;
+
+/**
+ * Normalize a raw variant/option label into a canonical adult clothing size (XS..4XL).
+ * Returns null for non-size labels (e.g. "Default Title", colors, youth sizes, shoe sizes).
+ */
+export function normalizeSize(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+  if (!cleaned) return null;
+
+  // Reject youth / age / height sizes explicitly
+  if (YOUTH_OR_NON_ADULT_SIZE_REGEX.test(cleaned)) return null;
+
+  // Split composite variant labels like "Home / L" or "Black - XL"
+  const segments = cleaned
+    .split(/[\/|]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  for (const seg of segments) {
+    // Strip common prefixes/suffixes like "Size: M", "Talle L", "Adult XL", "M (EU)"
+    const stripped = seg
+      .replace(/^(?:size|talle|talla|tamanho|tam\.?|maat|grosse|gr\.?|taglia|taille)\s*[:\-]?\s*/i, '')
+      .replace(/\s*\([^)]*\)\s*/g, ' ')
+      .replace(/\b(?:adult|men'?s?|hombre|masculino|herren|mannen|regular|standard)\b/gi, '')
+      .replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, '')
+      .replace(/\s+/g, ' ')
+      .toUpperCase();
+
+    if (!stripped) continue;
+    const direct = EXACT_SIZE_MAP[stripped];
+    if (direct) return direct;
+
+    // Also try hyphen-separated tokens like "ADULT-L" or "BLUE - XL"
+    const hyphenParts = stripped.split(/\s*-\s*/).filter(Boolean);
+    if (hyphenParts.length > 1) {
+      for (const token of hyphenParts) {
+        const mapped = EXACT_SIZE_MAP[token];
+        if (mapped) return mapped;
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Deduplicate and sort a list of raw size values into canonical order (XS..4XL).
+ */
+export function normalizeSizes(rawList: ReadonlyArray<unknown>): string[] {
+  const unique = new Set<string>();
+  for (const item of rawList) {
+    const normalized = normalizeSize(item);
+    if (normalized) unique.add(normalized);
+  }
+  return Array.from(unique).sort(
+    (a, b) => (SIZE_ORDER.get(a) ?? 99) - (SIZE_ORDER.get(b) ?? 99),
+  );
+}
+
 /**
  * Validate, normalize, and deduplicate scraped products by lowercase name.
- * If a duplicate name appears later with an imageUrl while the first lacked one,
- * the imageUrl is backfilled.
+ * If a duplicate name appears later with an imageUrl, inStock, or sizes, those are merged.
  */
 export function normalizeProducts(
   items: ReadonlyArray<Partial<Product> | null | undefined>,
@@ -96,6 +219,10 @@ export function normalizeProducts(
         : defaultCurrency;
     const imageUrl =
       typeof item.imageUrl === 'string' && item.imageUrl.trim() ? item.imageUrl.trim() : null;
+    const inStock = typeof item.inStock === 'boolean' ? item.inStock : undefined;
+    const availableSizes = Array.isArray(item.availableSizes)
+      ? normalizeSizes(item.availableSizes)
+      : undefined;
 
     if (!name || !productUrl || !/^https?:\/\//i.test(productUrl) || price === null) {
       continue;
@@ -104,9 +231,28 @@ export function normalizeProducts(
     const key = name.toLowerCase();
     const existing = byName.get(key);
     if (!existing) {
-      byName.set(key, { name, price, currency, productUrl, imageUrl });
-    } else if (!existing.imageUrl && imageUrl) {
-      existing.imageUrl = imageUrl;
+      byName.set(key, {
+        name,
+        price,
+        currency,
+        productUrl,
+        imageUrl,
+        ...(inStock !== undefined ? { inStock } : {}),
+        ...(availableSizes !== undefined ? { availableSizes } : {}),
+      });
+    } else {
+      if (!existing.imageUrl && imageUrl) {
+        existing.imageUrl = imageUrl;
+      }
+      if (inStock !== undefined) {
+        existing.inStock = existing.inStock === true || inStock === true;
+      }
+      if (availableSizes && availableSizes.length > 0) {
+        existing.availableSizes = normalizeSizes([
+          ...(existing.availableSizes ?? []),
+          ...availableSizes,
+        ]);
+      }
     }
   }
 

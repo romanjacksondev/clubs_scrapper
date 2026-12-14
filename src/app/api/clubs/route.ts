@@ -12,11 +12,25 @@ export async function GET() {
   return NextResponse.json(clubs);
 }
 
+const VALID_SHIPPING_STATUSES = new Set(['YES', 'NO', 'UNKNOWN']);
+
+function normalizeShippingStatus(value: unknown): string {
+  const s = typeof value === 'string' ? value.trim().toUpperCase() : 'UNKNOWN';
+  return VALID_SHIPPING_STATUSES.has(s) ? s : 'UNKNOWN';
+}
+
+function normalizeShippingNote(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim().slice(0, 120);
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 export async function POST(req: Request) {
   const authz = await requireAdmin();
   if ('response' in authz) return authz.response;
   try {
-    const { name, leagueId, officialSiteUrl, officialStoreUrl } = await req.json();
+    const { name, leagueId, officialSiteUrl, officialStoreUrl, shipsToArgentina, shippingNote } =
+      await req.json();
     if (!name?.trim() || !leagueId) {
       return NextResponse.json({ error: 'Name and league are required' }, { status: 400 });
     }
@@ -38,6 +52,8 @@ export async function POST(req: Request) {
         leagueId: parsedLeagueId,
         officialSiteUrl: safeSiteUrl,
         officialStoreUrl: safeStoreUrl,
+        shipsToArgentina: normalizeShippingStatus(shipsToArgentina),
+        shippingNote: normalizeShippingNote(shippingNote),
       },
       include: { league: true },
     });

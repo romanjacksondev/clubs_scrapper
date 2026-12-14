@@ -1,20 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { DiscountedProduct, ShippingStatus } from '../lib/deals';
 
-export interface DiscountedProduct {
-  id: number;
-  name: string;
-  currentPrice: number;
-  previousPrice: number;
-  discountPercent: number;
-  currency: string;
-  productUrl: string;
-  imageUrl: string | null;
-  clubName: string;
-  leagueName: string;
-  currentPriceUsd: number | null;
-  previousPriceUsd: number | null;
-  discountFoundAt: string;
-}
+export type { DiscountedProduct, ShippingStatus };
 
 export function useDiscountedProducts(
   minDiscount = 30,

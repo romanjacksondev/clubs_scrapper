@@ -1,6 +1,12 @@
 import type { Product } from './Product';
 import { fetchJson, type HttpRequestOptions } from './core/httpClient';
-import { normalizeProducts, parsePrice, resolveUrl } from './core/parsers';
+import {
+  normalizeProducts,
+  normalizeSize,
+  normalizeSizes,
+  parsePrice,
+  resolveUrl,
+} from './core/parsers';
 
 const PAGE_SIZE = 50;
 
@@ -59,10 +65,70 @@ export async function scrapeVtex(config: VtexScraperConfig): Promise<Product[]> 
     for (const item of items) {
       const name = item.productName;
       const productUrl = resolveUrl(item.link, base);
-      const price = parsePrice(item.items?.[0]?.sellers?.[0]?.commertialOffer?.Price);
-      const imageUrl = resolveUrl(item.items?.[0]?.images?.[0]?.imageUrl, base);
+      const skus = Array.isArray(item.items) ? item.items : [];
+      const imageUrl = resolveUrl(skus[0]?.images?.[0]?.imageUrl, base);
+
+      let bestAvailablePrice: number | null = null;
+      let fallbackPrice: number | null = null;
+      let hasStockSignal = false;
+      let anyAvailable = false;
+      let anySizeSignal = false;
+      const availableSizeCandidates: Array<string | null> = [];
+
+      for (const sku of skus) {
+        const offer = sku?.sellers?.[0]?.commertialOffer;
+        const skuPrice = parsePrice(offer?.Price);
+        if (skuPrice !== null && fallbackPrice === null) {
+          fallbackPrice = skuPrice;
+        }
+
+        const qty =
+          typeof offer?.AvailableQuantity === 'number' ? offer.AvailableQuantity : null;
+        const explicitAvail =
+          typeof offer?.IsAvailable === 'boolean' ? offer.IsAvailable : null;
+        if (qty !== null || explicitAvail !== null) {
+          hasStockSignal = true;
+        }
+        const skuAvailable =
+          qty !== null ? qty > 0 : explicitAvail !== null ? explicitAvail : true;
+
+        const sizeCandidate =
+          normalizeSize(sku?.Tamanho?.[0]) ??
+          normalizeSize(sku?.Talle?.[0]) ??
+          normalizeSize(sku?.Size?.[0]) ??
+          normalizeSize(sku?.Talla?.[0]) ??
+          normalizeSize(sku?.name) ??
+          normalizeSize(sku?.nameComplete);
+        if (sizeCandidate) {
+          anySizeSignal = true;
+        }
+
+        if (skuAvailable) {
+          anyAvailable = true;
+          if (skuPrice !== null && (bestAvailablePrice === null || skuPrice < bestAvailablePrice)) {
+            bestAvailablePrice = skuPrice;
+          }
+          if (sizeCandidate) {
+            availableSizeCandidates.push(sizeCandidate);
+          }
+        }
+      }
+
+      const price = bestAvailablePrice ?? fallbackPrice;
       if (!name || !productUrl || price === null) continue;
-      rawItems.push({ name, productUrl, imageUrl, price, currency });
+
+      const inStock = hasStockSignal ? anyAvailable : undefined;
+      const availableSizes = inStock === false ? [] : normalizeSizes(availableSizeCandidates);
+
+      rawItems.push({
+        name,
+        productUrl,
+        imageUrl,
+        price,
+        currency,
+        ...(inStock !== undefined ? { inStock } : {}),
+        ...(anySizeSignal || inStock === false ? { availableSizes } : {}),
+      });
     }
 
     if (items.length < PAGE_SIZE) break;

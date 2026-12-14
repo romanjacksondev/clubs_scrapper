@@ -21,6 +21,8 @@ interface Club {
   leagueId: number;
   officialSiteUrl: string;
   officialStoreUrl: string;
+  shipsToArgentina: string;
+  shippingNote: string | null;
   league: League;
 }
 
@@ -29,6 +31,8 @@ const emptyForm = () => ({
   leagueId: '',
   officialSiteUrl: '',
   officialStoreUrl: '',
+  shipsToArgentina: 'UNKNOWN',
+  shippingNote: '',
 });
 
 export default function ClubsManager() {
@@ -120,6 +124,8 @@ export default function ClubsManager() {
       leagueId: String(club.leagueId),
       officialSiteUrl: club.officialSiteUrl,
       officialStoreUrl: club.officialStoreUrl,
+      shipsToArgentina: club.shipsToArgentina ?? 'UNKNOWN',
+      shippingNote: club.shippingNote ?? '',
     });
     setError('');
   }
@@ -280,6 +286,7 @@ export default function ClubsManager() {
                 <TableHeadCell>League</TableHeadCell>
                 <TableHeadCell>Site</TableHeadCell>
                 <TableHeadCell>Store</TableHeadCell>
+                <TableHeadCell>Ships to AR</TableHeadCell>
                 <TableHeadCell className="text-right">
                   {isAdmin ? 'Actions' : 'Access'}
                 </TableHeadCell>
@@ -288,7 +295,7 @@ export default function ClubsManager() {
             <TableBody className="divide-y">
               {displayedClubs.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center text-gray-500 py-6">
+                  <TableCell colSpan={6} className="text-center text-gray-500 py-6">
                     No clubs found.
                   </TableCell>
                 </TableRow>
@@ -335,6 +342,29 @@ export default function ClubsManager() {
                           sizing="sm"
                           placeholder="https://..."
                         />
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col gap-1">
+                          <select
+                            value={editForm.shipsToArgentina}
+                            onChange={(e) =>
+                              setEditForm({ ...editForm, shipsToArgentina: e.target.value })
+                            }
+                            className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white px-2 py-1 text-xs"
+                          >
+                            <option value="YES">Sí (AR)</option>
+                            <option value="NO">No</option>
+                            <option value="UNKNOWN">Sin confirmar</option>
+                          </select>
+                          <TextInput
+                            value={editForm.shippingNote}
+                            onChange={(e) =>
+                              setEditForm({ ...editForm, shippingNote: e.target.value })
+                            }
+                            sizing="sm"
+                            placeholder="Nota (ej. DHL)"
+                          />
+                        </div>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
@@ -390,6 +420,28 @@ export default function ClubsManager() {
                         ) : (
                           <span className="text-gray-400 text-sm">—</span>
                         )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col gap-0.5">
+                          {club.shipsToArgentina === 'YES' ? (
+                            <span className="inline-flex w-fit rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                              🇦🇷 Sí
+                            </span>
+                          ) : club.shipsToArgentina === 'NO' ? (
+                            <span className="inline-flex w-fit rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                              No
+                            </span>
+                          ) : (
+                            <span className="inline-flex w-fit rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                              Sin confirmar
+                            </span>
+                          )}
+                          {club.shippingNote && (
+                            <span className="text-xs text-gray-500 dark:text-gray-400">
+                              {club.shippingNote}
+                            </span>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell className="text-right">
                         {isAdmin ? (

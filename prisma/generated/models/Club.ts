@@ -41,6 +41,8 @@ export type ClubMinAggregateOutputType = {
   name: string | null
   officialSiteUrl: string | null
   officialStoreUrl: string | null
+  shipsToArgentina: string | null
+  shippingNote: string | null
   leagueId: number | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -52,6 +54,8 @@ export type ClubMaxAggregateOutputType = {
   name: string | null
   officialSiteUrl: string | null
   officialStoreUrl: string | null
+  shipsToArgentina: string | null
+  shippingNote: string | null
   leagueId: number | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -63,6 +67,8 @@ export type ClubCountAggregateOutputType = {
   name: number
   officialSiteUrl: number
   officialStoreUrl: number
+  shipsToArgentina: number
+  shippingNote: number
   leagueId: number
   createdAt: number
   updatedAt: number
@@ -86,6 +92,8 @@ export type ClubMinAggregateInputType = {
   name?: true
   officialSiteUrl?: true
   officialStoreUrl?: true
+  shipsToArgentina?: true
+  shippingNote?: true
   leagueId?: true
   createdAt?: true
   updatedAt?: true
@@ -97,6 +105,8 @@ export type ClubMaxAggregateInputType = {
   name?: true
   officialSiteUrl?: true
   officialStoreUrl?: true
+  shipsToArgentina?: true
+  shippingNote?: true
   leagueId?: true
   createdAt?: true
   updatedAt?: true
@@ -108,6 +118,8 @@ export type ClubCountAggregateInputType = {
   name?: true
   officialSiteUrl?: true
   officialStoreUrl?: true
+  shipsToArgentina?: true
+  shippingNote?: true
   leagueId?: true
   createdAt?: true
   updatedAt?: true
@@ -206,6 +218,8 @@ export type ClubGroupByOutputType = {
   name: string
   officialSiteUrl: string
   officialStoreUrl: string
+  shipsToArgentina: string
+  shippingNote: string | null
   leagueId: number
   createdAt: Date
   updatedAt: Date
@@ -240,6 +254,8 @@ export type ClubWhereInput = {
   name?: Prisma.StringFilter<"Club"> | string
   officialSiteUrl?: Prisma.StringFilter<"Club"> | string
   officialStoreUrl?: Prisma.StringFilter<"Club"> | string
+  shipsToArgentina?: Prisma.StringFilter<"Club"> | string
+  shippingNote?: Prisma.StringNullableFilter<"Club"> | string | null
   leagueId?: Prisma.IntFilter<"Club"> | number
   createdAt?: Prisma.DateTimeFilter<"Club"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Club"> | Date | string
@@ -253,6 +269,8 @@ export type ClubOrderByWithRelationInput = {
   name?: Prisma.SortOrder
   officialSiteUrl?: Prisma.SortOrder
   officialStoreUrl?: Prisma.SortOrder
+  shipsToArgentina?: Prisma.SortOrder
+  shippingNote?: Prisma.SortOrderInput | Prisma.SortOrder
   leagueId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -270,6 +288,8 @@ export type ClubWhereUniqueInput = Prisma.AtLeast<{
   name?: Prisma.StringFilter<"Club"> | string
   officialSiteUrl?: Prisma.StringFilter<"Club"> | string
   officialStoreUrl?: Prisma.StringFilter<"Club"> | string
+  shipsToArgentina?: Prisma.StringFilter<"Club"> | string
+  shippingNote?: Prisma.StringNullableFilter<"Club"> | string | null
   leagueId?: Prisma.IntFilter<"Club"> | number
   createdAt?: Prisma.DateTimeFilter<"Club"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Club"> | Date | string
@@ -283,6 +303,8 @@ export type ClubOrderByWithAggregationInput = {
   name?: Prisma.SortOrder
   officialSiteUrl?: Prisma.SortOrder
   officialStoreUrl?: Prisma.SortOrder
+  shipsToArgentina?: Prisma.SortOrder
+  shippingNote?: Prisma.SortOrderInput | Prisma.SortOrder
   leagueId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -302,6 +324,8 @@ export type ClubScalarWhereWithAggregatesInput = {
   name?: Prisma.StringWithAggregatesFilter<"Club"> | string
   officialSiteUrl?: Prisma.StringWithAggregatesFilter<"Club"> | string
   officialStoreUrl?: Prisma.StringWithAggregatesFilter<"Club"> | string
+  shipsToArgentina?: Prisma.StringWithAggregatesFilter<"Club"> | string
+  shippingNote?: Prisma.StringNullableWithAggregatesFilter<"Club"> | string | null
   leagueId?: Prisma.IntWithAggregatesFilter<"Club"> | number
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Club"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Club"> | Date | string
@@ -312,6 +336,8 @@ export type ClubCreateInput = {
   name: string
   officialSiteUrl: string
   officialStoreUrl: string
+  shipsToArgentina?: string
+  shippingNote?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deletedAt?: Date | string | null
@@ -324,6 +350,8 @@ export type ClubUncheckedCreateInput = {
   name: string
   officialSiteUrl: string
   officialStoreUrl: string
+  shipsToArgentina?: string
+  shippingNote?: string | null
   leagueId: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -335,6 +363,8 @@ export type ClubUpdateInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   officialSiteUrl?: Prisma.StringFieldUpdateOperationsInput | string
   officialStoreUrl?: Prisma.StringFieldUpdateOperationsInput | string
+  shipsToArgentina?: Prisma.StringFieldUpdateOperationsInput | string
+  shippingNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -347,6 +377,8 @@ export type ClubUncheckedUpdateInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   officialSiteUrl?: Prisma.StringFieldUpdateOperationsInput | string
   officialStoreUrl?: Prisma.StringFieldUpdateOperationsInput | string
+  shipsToArgentina?: Prisma.StringFieldUpdateOperationsInput | string
+  shippingNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   leagueId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -359,6 +391,8 @@ export type ClubCreateManyInput = {
   name: string
   officialSiteUrl: string
   officialStoreUrl: string
+  shipsToArgentina?: string
+  shippingNote?: string | null
   leagueId: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -369,6 +403,8 @@ export type ClubUpdateManyMutationInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   officialSiteUrl?: Prisma.StringFieldUpdateOperationsInput | string
   officialStoreUrl?: Prisma.StringFieldUpdateOperationsInput | string
+  shipsToArgentina?: Prisma.StringFieldUpdateOperationsInput | string
+  shippingNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -379,6 +415,8 @@ export type ClubUncheckedUpdateManyInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   officialSiteUrl?: Prisma.StringFieldUpdateOperationsInput | string
   officialStoreUrl?: Prisma.StringFieldUpdateOperationsInput | string
+  shipsToArgentina?: Prisma.StringFieldUpdateOperationsInput | string
+  shippingNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   leagueId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -405,6 +443,8 @@ export type ClubCountOrderByAggregateInput = {
   name?: Prisma.SortOrder
   officialSiteUrl?: Prisma.SortOrder
   officialStoreUrl?: Prisma.SortOrder
+  shipsToArgentina?: Prisma.SortOrder
+  shippingNote?: Prisma.SortOrder
   leagueId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -421,6 +461,8 @@ export type ClubMaxOrderByAggregateInput = {
   name?: Prisma.SortOrder
   officialSiteUrl?: Prisma.SortOrder
   officialStoreUrl?: Prisma.SortOrder
+  shipsToArgentina?: Prisma.SortOrder
+  shippingNote?: Prisma.SortOrder
   leagueId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -432,6 +474,8 @@ export type ClubMinOrderByAggregateInput = {
   name?: Prisma.SortOrder
   officialSiteUrl?: Prisma.SortOrder
   officialStoreUrl?: Prisma.SortOrder
+  shipsToArgentina?: Prisma.SortOrder
+  shippingNote?: Prisma.SortOrder
   leagueId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -490,6 +534,10 @@ export type ClubUncheckedUpdateManyWithoutLeagueNestedInput = {
   deleteMany?: Prisma.ClubScalarWhereInput | Prisma.ClubScalarWhereInput[]
 }
 
+export type NullableStringFieldUpdateOperationsInput = {
+  set?: string | null
+}
+
 export type ClubCreateNestedOneWithoutProductsInput = {
   create?: Prisma.XOR<Prisma.ClubCreateWithoutProductsInput, Prisma.ClubUncheckedCreateWithoutProductsInput>
   connectOrCreate?: Prisma.ClubCreateOrConnectWithoutProductsInput
@@ -508,6 +556,8 @@ export type ClubCreateWithoutLeagueInput = {
   name: string
   officialSiteUrl: string
   officialStoreUrl: string
+  shipsToArgentina?: string
+  shippingNote?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deletedAt?: Date | string | null
@@ -519,6 +569,8 @@ export type ClubUncheckedCreateWithoutLeagueInput = {
   name: string
   officialSiteUrl: string
   officialStoreUrl: string
+  shipsToArgentina?: string
+  shippingNote?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deletedAt?: Date | string | null
@@ -559,6 +611,8 @@ export type ClubScalarWhereInput = {
   name?: Prisma.StringFilter<"Club"> | string
   officialSiteUrl?: Prisma.StringFilter<"Club"> | string
   officialStoreUrl?: Prisma.StringFilter<"Club"> | string
+  shipsToArgentina?: Prisma.StringFilter<"Club"> | string
+  shippingNote?: Prisma.StringNullableFilter<"Club"> | string | null
   leagueId?: Prisma.IntFilter<"Club"> | number
   createdAt?: Prisma.DateTimeFilter<"Club"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Club"> | Date | string
@@ -569,6 +623,8 @@ export type ClubCreateWithoutProductsInput = {
   name: string
   officialSiteUrl: string
   officialStoreUrl: string
+  shipsToArgentina?: string
+  shippingNote?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deletedAt?: Date | string | null
@@ -580,6 +636,8 @@ export type ClubUncheckedCreateWithoutProductsInput = {
   name: string
   officialSiteUrl: string
   officialStoreUrl: string
+  shipsToArgentina?: string
+  shippingNote?: string | null
   leagueId: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -606,6 +664,8 @@ export type ClubUpdateWithoutProductsInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   officialSiteUrl?: Prisma.StringFieldUpdateOperationsInput | string
   officialStoreUrl?: Prisma.StringFieldUpdateOperationsInput | string
+  shipsToArgentina?: Prisma.StringFieldUpdateOperationsInput | string
+  shippingNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -617,6 +677,8 @@ export type ClubUncheckedUpdateWithoutProductsInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   officialSiteUrl?: Prisma.StringFieldUpdateOperationsInput | string
   officialStoreUrl?: Prisma.StringFieldUpdateOperationsInput | string
+  shipsToArgentina?: Prisma.StringFieldUpdateOperationsInput | string
+  shippingNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   leagueId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -628,6 +690,8 @@ export type ClubCreateManyLeagueInput = {
   name: string
   officialSiteUrl: string
   officialStoreUrl: string
+  shipsToArgentina?: string
+  shippingNote?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   deletedAt?: Date | string | null
@@ -637,6 +701,8 @@ export type ClubUpdateWithoutLeagueInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   officialSiteUrl?: Prisma.StringFieldUpdateOperationsInput | string
   officialStoreUrl?: Prisma.StringFieldUpdateOperationsInput | string
+  shipsToArgentina?: Prisma.StringFieldUpdateOperationsInput | string
+  shippingNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -648,6 +714,8 @@ export type ClubUncheckedUpdateWithoutLeagueInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   officialSiteUrl?: Prisma.StringFieldUpdateOperationsInput | string
   officialStoreUrl?: Prisma.StringFieldUpdateOperationsInput | string
+  shipsToArgentina?: Prisma.StringFieldUpdateOperationsInput | string
+  shippingNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -659,6 +727,8 @@ export type ClubUncheckedUpdateManyWithoutLeagueInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   officialSiteUrl?: Prisma.StringFieldUpdateOperationsInput | string
   officialStoreUrl?: Prisma.StringFieldUpdateOperationsInput | string
+  shipsToArgentina?: Prisma.StringFieldUpdateOperationsInput | string
+  shippingNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -700,6 +770,8 @@ export type ClubSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   name?: boolean
   officialSiteUrl?: boolean
   officialStoreUrl?: boolean
+  shipsToArgentina?: boolean
+  shippingNote?: boolean
   leagueId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -714,6 +786,8 @@ export type ClubSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   name?: boolean
   officialSiteUrl?: boolean
   officialStoreUrl?: boolean
+  shipsToArgentina?: boolean
+  shippingNote?: boolean
   leagueId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -726,6 +800,8 @@ export type ClubSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   name?: boolean
   officialSiteUrl?: boolean
   officialStoreUrl?: boolean
+  shipsToArgentina?: boolean
+  shippingNote?: boolean
   leagueId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -738,13 +814,15 @@ export type ClubSelectScalar = {
   name?: boolean
   officialSiteUrl?: boolean
   officialStoreUrl?: boolean
+  shipsToArgentina?: boolean
+  shippingNote?: boolean
   leagueId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   deletedAt?: boolean
 }
 
-export type ClubOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "officialSiteUrl" | "officialStoreUrl" | "leagueId" | "createdAt" | "updatedAt" | "deletedAt", ExtArgs["result"]["club"]>
+export type ClubOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "officialSiteUrl" | "officialStoreUrl" | "shipsToArgentina" | "shippingNote" | "leagueId" | "createdAt" | "updatedAt" | "deletedAt", ExtArgs["result"]["club"]>
 export type ClubInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   league?: boolean | Prisma.LeagueDefaultArgs<ExtArgs>
   products?: boolean | Prisma.Club$productsArgs<ExtArgs>
@@ -768,6 +846,8 @@ export type $ClubPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     name: string
     officialSiteUrl: string
     officialStoreUrl: string
+    shipsToArgentina: string
+    shippingNote: string | null
     leagueId: number
     createdAt: Date
     updatedAt: Date
@@ -1201,6 +1281,8 @@ export interface ClubFieldRefs {
   readonly name: Prisma.FieldRef<"Club", 'String'>
   readonly officialSiteUrl: Prisma.FieldRef<"Club", 'String'>
   readonly officialStoreUrl: Prisma.FieldRef<"Club", 'String'>
+  readonly shipsToArgentina: Prisma.FieldRef<"Club", 'String'>
+  readonly shippingNote: Prisma.FieldRef<"Club", 'String'>
   readonly leagueId: Prisma.FieldRef<"Club", 'Int'>
   readonly createdAt: Prisma.FieldRef<"Club", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Club", 'DateTime'>

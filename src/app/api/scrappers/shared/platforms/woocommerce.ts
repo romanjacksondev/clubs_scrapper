@@ -1,17 +1,26 @@
 import type { Product } from '../Product';
 import { fetchJson, type HttpRequestOptions } from '../core/httpClient';
-import { normalizeProducts, resolveUrl } from '../core/parsers';
+import { normalizeProducts, normalizeSizes, resolveUrl } from '../core/parsers';
+
+export interface WooRawAttribute {
+  name?: string;
+  taxonomy?: string;
+  terms?: Array<{ name?: string; slug?: string }>;
+}
 
 export interface WooRawProduct {
   name?: string;
   slug?: string;
   permalink?: string;
+  is_in_stock?: boolean;
+  is_purchasable?: boolean;
   prices?: {
     price?: string;
     currency_code?: string;
     currency_minor_unit?: number;
   };
   images?: Array<{ src?: string; thumbnail?: string }>;
+  attributes?: WooRawAttribute[];
 }
 
 export interface WooCommerceScraperConfig {
@@ -69,12 +78,25 @@ export async function scrapeWooCommerceStore(config: WooCommerceScraperConfig): 
         (item.slug ? `${base}${productPrefix}/${item.slug}` : null);
       if (!item.name || !productUrl || price <= 0) continue;
 
+      const inStock = typeof item.is_in_stock === 'boolean' ? item.is_in_stock : undefined;
+      const sizeAttrs = (item.attributes ?? []).filter((attr) =>
+        /(?:size|talle|talla|tamanho|maat|gr[oö][sß]e|taglia|taille)/i.test(
+          `${attr.name ?? ''} ${attr.taxonomy ?? ''}`,
+        ),
+      );
+      const rawSizeTerms = sizeAttrs.flatMap((attr) =>
+        (attr.terms ?? []).map((t) => t.name ?? t.slug),
+      );
+      const availableSizes = inStock === false ? [] : normalizeSizes(rawSizeTerms);
+
       rawItems.push({
         name: item.name,
         productUrl,
         price,
         currency: item.prices?.currency_code ?? config.currency,
         imageUrl: resolveUrl(item.images?.[0]?.src ?? item.images?.[0]?.thumbnail, base),
+        ...(inStock !== undefined ? { inStock } : {}),
+        ...(sizeAttrs.length > 0 || inStock === false ? { availableSizes } : {}),
       });
     }
 

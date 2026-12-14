@@ -3,6 +3,22 @@ import { prisma } from '@/lib/prisma';
 import { sanitizeHttpUrl } from '@/lib/security';
 import { NextResponse } from 'next/server';
 
+const VALID_SHIPPING_STATUSES = new Set(['YES', 'NO', 'UNKNOWN']);
+
+function parseShippingStatus(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  const s = typeof value === 'string' ? value.trim().toUpperCase() : '';
+  return VALID_SHIPPING_STATUSES.has(s) ? s : undefined;
+}
+
+function parseShippingNote(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim().slice(0, 120);
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const authz = await requireAdmin();
   if ('response' in authz) return authz.response;
@@ -19,7 +35,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     return NextResponse.json({ error: 'Club not found' }, { status: 404 });
   }
   try {
-    const { name, leagueId, officialSiteUrl, officialStoreUrl } = await req.json();
+    const { name, leagueId, officialSiteUrl, officialStoreUrl, shipsToArgentina, shippingNote } =
+      await req.json();
     if (!name?.trim() || !leagueId) {
       return NextResponse.json({ error: 'Name and league are required' }, { status: 400 });
     }
@@ -35,6 +52,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         { status: 400 },
       );
     }
+    const nextShipping = parseShippingStatus(shipsToArgentina);
+    const nextShippingNote = parseShippingNote(shippingNote);
     const club = await prisma.club.update({
       where: { id: clubId },
       data: {
@@ -42,6 +61,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         leagueId: parsedLeagueId,
         officialSiteUrl: safeSiteUrl,
         officialStoreUrl: safeStoreUrl,
+        ...(nextShipping !== undefined ? { shipsToArgentina: nextShipping } : {}),
+        ...(nextShippingNote !== undefined ? { shippingNote: nextShippingNote } : {}),
       },
       include: { league: true },
     });

@@ -37,6 +37,8 @@ export async function processProducts(data: Product[], clubId: number) {
     currency: string;
     productUrl: string;
     imageUrl: string | null;
+    inStock: boolean | null;
+    availableSizes: string[];
     clubId: number;
   };
   const toCreate: NewProduct[] = [];
@@ -46,6 +48,8 @@ export async function processProducts(data: Product[], clubId: number) {
     currency: string;
     productUrl: string;
     imageUrl?: string | null;
+    inStock?: boolean | null;
+    availableSizes?: string[];
     priceChanged: boolean;
   }> = [];
 
@@ -57,14 +61,21 @@ export async function processProducts(data: Product[], clubId: number) {
       const urlChanged = existing.productUrl !== product.productUrl;
       const nextImage = product.imageUrl ?? undefined;
       const imageChanged = nextImage !== undefined && existing.imageUrl !== nextImage;
+      const nextInStock = product.inStock;
+      const stockChanged = nextInStock !== undefined && existing.inStock !== nextInStock;
+      const nextSizes = product.availableSizes;
+      const sizesChanged =
+        nextSizes !== undefined && existing.availableSizes.join(',') !== nextSizes.join(',');
 
-      if (priceChanged || urlChanged || imageChanged) {
+      if (priceChanged || urlChanged || imageChanged || stockChanged || sizesChanged) {
         toUpdate.push({
           id: existing.id,
           price: product.price,
           currency,
           productUrl: product.productUrl,
           ...(nextImage !== undefined ? { imageUrl: nextImage } : {}),
+          ...(nextInStock !== undefined ? { inStock: nextInStock } : {}),
+          ...(nextSizes !== undefined ? { availableSizes: nextSizes } : {}),
           priceChanged,
         });
       }
@@ -75,6 +86,8 @@ export async function processProducts(data: Product[], clubId: number) {
         currency,
         productUrl: product.productUrl,
         imageUrl: product.imageUrl ?? null,
+        inStock: product.inStock ?? null,
+        availableSizes: product.availableSizes ?? [],
         clubId,
       });
     }
@@ -101,22 +114,36 @@ export async function processProducts(data: Product[], clubId: number) {
     const currencies = toUpdate.map((u) => u.currency);
     const urls = toUpdate.map((u) => u.productUrl);
     const images: Array<string | null> = toUpdate.map((u) => u.imageUrl ?? null);
+    const inStocks: Array<boolean | null> = toUpdate.map((u) =>
+      u.inStock === undefined ? null : u.inStock,
+    );
+    const sizesCsvs: Array<string | null> = toUpdate.map((u) =>
+      u.availableSizes === undefined ? null : u.availableSizes.join(','),
+    );
 
     await prisma.$executeRaw`
       UPDATE "Product" AS p
       SET
-        price        = v.price,
-        currency     = v.currency,
-        "productUrl" = v.product_url,
-        "imageUrl"   = COALESCE(v.image_url, p."imageUrl"),
-        "updatedAt"  = NOW()
+        price            = v.price,
+        currency         = v.currency,
+        "productUrl"     = v.product_url,
+        "imageUrl"       = COALESCE(v.image_url, p."imageUrl"),
+        "inStock"        = COALESCE(v.in_stock, p."inStock"),
+        "availableSizes" = CASE
+                             WHEN v.sizes_csv IS NULL THEN p."availableSizes"
+                             WHEN v.sizes_csv = '' THEN ARRAY[]::text[]
+                             ELSE string_to_array(v.sizes_csv, ',')
+                           END,
+        "updatedAt"      = NOW()
       FROM UNNEST(
         ${ids}::int[],
         ${prices}::float8[],
         ${currencies}::text[],
         ${urls}::text[],
-        ${images}::text[]
-      ) AS v(id, price, currency, product_url, image_url)
+        ${images}::text[],
+        ${inStocks}::boolean[],
+        ${sizesCsvs}::text[]
+      ) AS v(id, price, currency, product_url, image_url, in_stock, sizes_csv)
       WHERE p.id = v.id
     `;
   }

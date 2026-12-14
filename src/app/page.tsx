@@ -9,7 +9,7 @@ export default async function Home() {
   const initialDeals = await getDiscountedProducts(30, false, DEFAULT_MAX_AGE_DAYS);
 
   return (
-    <div className="max-w-5xl mx-auto px-6 py-10 w-full">
+    <div className="max-w-6xl mx-auto px-6 py-10 w-full">
       <div className="flex items-center justify-between mb-8">
         <h1 className="text-4xl font-bold text-gray-900 dark:text-white">Clubs Scrapper</h1>
         {isAdmin && (
