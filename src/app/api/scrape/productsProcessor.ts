@@ -88,28 +88,41 @@ export async function processProducts(data: Product[], clubId: number) {
     });
   }
 
-  // 4. Batch-update changed products and record history only for price changes
+  // 4. Bulk-update changed products in a single round-trip (avoids 5s Prisma transaction
+  //    timeouts on large clubs like Hull City / Lanús / Sevilla across cross-region latency)
+  //    and record history only for price/currency changes.
   const historyEntries = toUpdate
     .filter((u) => u.priceChanged)
     .map((u) => ({ productId: u.id, price: u.price, currency: u.currency }));
 
-  if (toUpdate.length > 0 || historyEntries.length > 0) {
-    await prisma.$transaction([
-      ...toUpdate.map((u) =>
-        prisma.product.update({
-          where: { id: u.id },
-          data: {
-            price: u.price,
-            currency: u.currency,
-            productUrl: u.productUrl,
-            ...(u.imageUrl !== undefined ? { imageUrl: u.imageUrl } : {}),
-          },
-        }),
-      ),
-      ...(historyEntries.length > 0
-        ? [prisma.productHistory.createMany({ data: historyEntries })]
-        : []),
-    ]);
+  if (toUpdate.length > 0) {
+    const ids = toUpdate.map((u) => u.id);
+    const prices = toUpdate.map((u) => u.price);
+    const currencies = toUpdate.map((u) => u.currency);
+    const urls = toUpdate.map((u) => u.productUrl);
+    const images: Array<string | null> = toUpdate.map((u) => u.imageUrl ?? null);
+
+    await prisma.$executeRaw`
+      UPDATE "Product" AS p
+      SET
+        price        = v.price,
+        currency     = v.currency,
+        "productUrl" = v.product_url,
+        "imageUrl"   = COALESCE(v.image_url, p."imageUrl"),
+        "updatedAt"  = NOW()
+      FROM UNNEST(
+        ${ids}::int[],
+        ${prices}::float8[],
+        ${currencies}::text[],
+        ${urls}::text[],
+        ${images}::text[]
+      ) AS v(id, price, currency, product_url, image_url)
+      WHERE p.id = v.id
+    `;
+  }
+
+  if (historyEntries.length > 0) {
+    await prisma.productHistory.createMany({ data: historyEntries });
   }
 
   // 5. Handle products no longer returned by the scraper — grace period of 3 days
