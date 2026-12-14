@@ -287,11 +287,13 @@ function DealCard({
             <p className="text-base font-bold leading-tight text-green-700 dark:text-green-400">
               {formatPrice(product.currentPrice, product.currency)}
             </p>
-            {product.currentPriceUsd != null && (
-              <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                ~{formatPrice(product.currentPriceUsd, 'USD')}
-              </p>
-            )}
+            <p className="mt-0.5 text-xs font-semibold text-sky-700 dark:text-sky-300">
+              {product.currentPriceUsd != null
+                ? product.currency.toUpperCase() === 'USD'
+                  ? `US${formatPrice(product.currentPriceUsd, 'USD')}`
+                  : `≈ US${formatPrice(product.currentPriceUsd, 'USD')}`
+                : 'USD —'}
+            </p>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">

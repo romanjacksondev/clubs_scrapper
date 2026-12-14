@@ -511,12 +511,17 @@ export async function getDiscountedProducts(
           )
         ORDER BY "discountFoundAt" DESC, "discountPercent" DESC
       `,
-      getExchangeRates().catch(() => null),
+      getExchangeRates().catch((err) => {
+        console.error('Failed to load exchange rates', err);
+        return null;
+      }),
     ]);
 
     const withUsd = rows
       .map((row) => {
-        const rate = ratesMap?.get(row.currency);
+        const normalizedCurrency = row.currency.trim().toUpperCase();
+        const lookupCurrency = normalizedCurrency === 'ECU' ? 'USD' : normalizedCurrency;
+        const rate = lookupCurrency === 'USD' ? 1 : ratesMap?.get(lookupCurrency);
         return {
           ...row,
           availableSizes: Array.isArray(row.availableSizes) ? row.availableSizes : [],
